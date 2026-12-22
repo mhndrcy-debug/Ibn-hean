@@ -128,7 +128,7 @@
       </div>
     </section>
 
-    <!-- 2. صفحة المجتمع (الشات والمكتبة) -->
+    <!-- 2. صفحة المجتمع (الشات والمكتبة والمنشورات) -->
     <section id="dashboardView" class="hidden">
       <div class="border-b-2 border-[#1A1A1A] bg-[#FDF5E6]">
         <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -259,7 +259,7 @@
         <div id="adminPostsBox" class="hidden neo-box rounded-2xl p-5 bg-[#FAF0DC] space-y-4">
           <div>
             <h2 class="font-extrabold text-lg">إضافة منشور مدرسي</h2>
-            <p class="text-xs text-gray-600 mt-1">أضف إعلانًا أو فعالية تخص المدرسة مع صورة وموعد بداية ونهاية.</p>
+            <p class="text-xs text-gray-600 mt-1">أضف إعلانًا أو فعالية تخص المدرسة مع رابط صورة وموعد بداية ونهاية.</p>
           </div>
           <form id="postForm" class="space-y-3">
             <div>
@@ -269,10 +269,11 @@
                 class="w-full border-2 border-[#1A1A1A] rounded-xl px-3 py-2 text-sm bg-white focus:outline-none"></textarea>
             </div>
             <div>
-              <label for="postImageInput" class="block text-sm font-bold mb-1.5">صورة المنشور</label>
-              <input id="postImageInput" type="file" accept="image/*" required
+              <label for="postImageUrlInput" class="block text-sm font-bold mb-1.5">رابط صورة المنشور</label>
+              <input id="postImageUrlInput" type="url" required
+                placeholder="https://example.com/image.jpg أو رابط صورة من GitHub"
                 class="w-full border-2 border-[#1A1A1A] rounded-xl px-3 py-2 text-sm bg-white focus:outline-none" />
-              <p class="text-[11px] text-gray-600 mt-1">الحد الأقصى للصورة 5MB.</p>
+              <p class="text-[11px] text-gray-600 mt-1">ضع رابطًا مباشرًا يبدأ بـ http:// أو https:// (لا يحتاج Firebase Storage).</p>
             </div>
             <div class="grid md:grid-cols-2 gap-3">
               <div>
@@ -359,8 +360,6 @@
     import {
       getFirestore, collection, addDoc, onSnapshot, query, where, deleteDoc, doc, setDoc, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
-    import { getStorage, ref as storageRef, uploadBytes, getDownloadURL }
-      from "https://www.gstatic.com/firebasejs/10.12.5/firebase-storage.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBWWu9xvaSdTySdYcZwAepGk594Y2nB_jI",
@@ -375,7 +374,6 @@
     const ADMIN_CODE = "7706";
     const ADMIN_WHATSAPP = "966545610311";
 
-    // قائمة الكلمات والعبارات غير المسموحة في المجتمع.
     const BANNED_WORDS = [
       "قحبة", "كسمك", "كس امك", "شرموط", "انيك", "انيكك",
       "طيز", "طيزك", "زرقه", "افركه", "دخله", "زبي",
@@ -414,7 +412,6 @@
         const compactWord = cleanWord.replace(/\s+/g, "");
         const exactMatch = words.includes(cleanWord);
         const phraseMatch = normalized.includes(cleanWord);
-        // الكلمات القصيرة لا تُطابق داخل كلمات أخرى لتقليل الحظر الخاطئ.
         const disguisedMatch = compactWord.length >= 4 && compact.includes(compactWord);
 
         return exactMatch || phraseMatch || disguisedMatch;
@@ -436,6 +433,8 @@
     let latestPostsDocs = [];
     let unsubPresence = null;
     let heartbeatTimer = null;
+    let chatCooldownTimer = null;
+    let isChatCoolingDown = false;
     const sessionId = "sess_" + Math.random().toString(36).slice(2, 11);
 
     const statusDot = document.getElementById("statusDot");
@@ -450,8 +449,6 @@
     try {
       const app = initializeApp(firebaseConfig);
       db = getFirestore(app);
-      const storage = getStorage(app);
-      window.__schoolPostsStorage = storage;
       setStatus(true, "متصل بـ Firebase");
     } catch (e) {
       console.error(e);
@@ -528,7 +525,7 @@
         document.getElementById("studentPostsNotice").classList.remove("hidden");
       }
       renderLibraries();
-      if (typeof renderPosts === "function") renderPosts();
+      renderPosts();
     }
 
     function enterDashboard() {
@@ -546,6 +543,7 @@
 
       startPresence(currentUser.grade);
       subscribeToGrade(currentUser.grade);
+      subscribeToPosts();
     }
 
     async function sendHeartbeat(grade) {
@@ -583,10 +581,10 @@
 
     const tabChatBtn = document.getElementById("tabChatBtn");
     const tabLibBtn = document.getElementById("tabLibBtn");
+    const tabPostsBtn = document.getElementById("tabPostsBtn");
     const chatPanel = document.getElementById("chatPanel");
     const libPanel = document.getElementById("libPanel");
     const postsPanel = document.getElementById("postsPanel");
-    const tabPostsBtn = document.getElementById("tabPostsBtn");
 
     function showDashboardPanel(panel) {
       chatPanel.classList.toggle("hidden", panel !== "chat");
@@ -667,6 +665,15 @@
       return String(str).replace(/[&<>"']/g, s => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       }[s]));
+    }
+
+    function isSafeHttpUrl(rawUrl) {
+      try {
+        const parsed = new URL(String(rawUrl || "").trim());
+        return parsed.protocol === "http:" || parsed.protocol === "https:";
+      } catch {
+        return false;
+      }
     }
 
     function formatTime(ts) {
@@ -776,7 +783,7 @@
       });
     }
 
-    // المنشورات المدرسية: منشورات عامة لجميع الصفوف.
+    // المنشورات المدرسية: رابط صورة مباشر بدون Firebase Storage.
     const postsList = document.getElementById("postsList");
     const postExpiryMode = document.getElementById("postExpiryMode");
     const postEndDateWrap = document.getElementById("postEndDateWrap");
@@ -816,10 +823,14 @@
       const sorted = [...latestPostsDocs].sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
       postsList.innerHTML = sorted.map(post => {
         const status = getPostStatus(post, now);
-        const imageUrl = String(post.imageUrl || "");
+        const rawImageUrl = String(post.imageUrl || "");
+        const safeImageUrl = isSafeHttpUrl(rawImageUrl) ? rawImageUrl : "";
         return `
           <article class="neo-box rounded-2xl overflow-hidden bg-white flex flex-col">
-            <img src="${escapeHtml(imageUrl)}" alt="صورة المنشور المدرسي" class="w-full h-52 object-cover bg-[#FAF0DC]" loading="lazy" />
+            ${safeImageUrl
+              ? `<img src="${escapeHtml(safeImageUrl)}" alt="صورة المنشور المدرسي" class="w-full h-52 object-cover bg-[#FAF0DC]" loading="lazy" />`
+              : `<div class="w-full h-52 bg-[#FAF0DC] flex items-center justify-center text-xs text-gray-500">رابط صورة غير صالح</div>`
+            }
             <div class="p-4 flex-1 flex flex-col gap-3">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-[11px] font-bold px-3 py-1 rounded-full ${status.cls}">${status.label}</span>
@@ -864,14 +875,13 @@
     document.getElementById("postForm").addEventListener("submit", async event => {
       event.preventDefault();
       if (!isAdmin) return alert("إضافة المنشورات متاحة للمشرف فقط.");
-      if (!db || !window.__schoolPostsStorage) return alert("خدمة Firebase Storage غير متاحة.");
+      if (!db) return alert("Firebase غير متصل.");
 
       const description = document.getElementById("postDescriptionInput").value.trim();
-      const imageFile = document.getElementById("postImageInput").files?.[0];
+      const imageUrl = document.getElementById("postImageUrlInput").value.trim();
       const startValue = document.getElementById("postStartInput").value;
-      if (!description || !imageFile || !startValue) return alert("أكمل الوصف والصورة وتاريخ الانطلاق.");
-      if (!imageFile.type.startsWith("image/")) return alert("الملف المحدد يجب أن يكون صورة.");
-      if (imageFile.size > 5 * 1024 * 1024) return alert("حجم الصورة أكبر من 5MB.");
+      if (!description || !imageUrl || !startValue) return alert("أكمل الوصف ورابط الصورة وتاريخ الانطلاق.");
+      if (!isSafeHttpUrl(imageUrl)) return alert("أدخل رابط صورة صحيحًا يبدأ بـ http:// أو https://.");
 
       const startAt = new Date(startValue).getTime();
       const now = Date.now();
@@ -883,7 +893,6 @@
         if (!Number.isFinite(days) || days < 1 || days > 365) {
           return alert("حدد مدة من يوم إلى 365 يومًا.");
         }
-        // المدة تحسب من لحظة إرسال المنشور، كما طلبت.
         endAt = now + days * 24 * 60 * 60 * 1000;
       } else {
         endAt = new Date(postEndInput.value).getTime();
@@ -897,16 +906,9 @@
       submitButton.textContent = "جارٍ نشر المنشور...";
 
       try {
-        const safeName = imageFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-        const imagePath = `school-posts/${Date.now()}_${safeName}`;
-        const imageReference = storageRef(window.__schoolPostsStorage, imagePath);
-        await uploadBytes(imageReference, imageFile, { contentType: imageFile.type });
-        const imageUrl = await getDownloadURL(imageReference);
-
         await addDoc(collection(db, "posts"), {
           description,
           imageUrl,
-          imagePath,
           author: currentUser.name || "المشرف",
           startAt,
           endAt,
@@ -922,24 +924,49 @@
         alert("تم نشر الإعلان المدرسي بنجاح.");
       } catch (error) {
         console.error("Publish post failed:", error);
-        alert("تعذر نشر المنشور. تأكد من تفعيل Firebase Storage وكتابة قواعد Storage وFirestore.");
+        alert("تعذر نشر المنشور. تأكد من قواعد Firestore.");
       } finally {
         submitButton.disabled = false;
         submitButton.textContent = "+ نشر الإعلان";
       }
     });
 
-    // يبدأ تحميل المنشورات لجميع المستخدمين بعد دخول المجتمع.
-    subscribeToPosts();
+    function startChatCooldown(seconds = 3) {
+      const sendBtn = document.getElementById("sendBtn");
+      const chatInput = document.getElementById("chatInput");
+      if (chatCooldownTimer) clearInterval(chatCooldownTimer);
+
+      let remaining = seconds;
+      isChatCoolingDown = true;
+      sendBtn.disabled = true;
+      chatInput.disabled = true;
+      sendBtn.textContent = `انتظر ${remaining}ث...`;
+
+      chatCooldownTimer = setInterval(() => {
+        remaining -= 1;
+        if (remaining <= 0) {
+          clearInterval(chatCooldownTimer);
+          chatCooldownTimer = null;
+          isChatCoolingDown = false;
+          sendBtn.disabled = false;
+          chatInput.disabled = false;
+          sendBtn.textContent = "إرسال ◄";
+          chatInput.focus();
+        } else {
+          sendBtn.textContent = `انتظر ${remaining}ث...`;
+        }
+      }, 1000);
+    }
 
     document.getElementById("chatForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!db) return alert("Firebase غير متصل.");
+      if (isChatCoolingDown) return;
+
       const input = document.getElementById("chatInput");
       const text = input.value.trim();
       if (!text) return;
 
-      // يطبق الفلتر على الجميع، بما في ذلك المشرف.
       if (containsBannedWord(text)) {
         input.value = "";
         return alert("لم تُرسل الرسالة لأنها تحتوي على كلمة غير مسموحة في المجتمع.");
@@ -955,6 +982,7 @@
           createdAt: serverTimestamp()
         });
         input.value = "";
+        startChatCooldown(3);
       } catch (err) {
         console.error(err);
         alert("فشل الإرسال: تأكد من إعدادات Firebase و Rules.");
