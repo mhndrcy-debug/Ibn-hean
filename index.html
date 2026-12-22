@@ -310,33 +310,27 @@
     const ADMIN_CODE = "7706";
     const ADMIN_WHATSAPP = "966545610311";
 
-    // استثناء "ابن" لتجنب حظر الأسماء والعبارات الطبيعية مثل "ابن حيان"
+    // قائمة الكلمات والعبارات غير المسموحة في المجتمع.
     const BANNED_WORDS = [
-      "قحبة",
-      "كسمك",
-      "كس امك",
-      "شرموط",
-      "انيك",
-      "انيكك",
-      "طيز",
-      "طيزك",
-      "زرقه",
-      "افركه",
-      "دخله",
-      "زبي",
-      "مص",
-      "الحراش",
-      "خكري",
-      "سندولة"
+      "قحبة", "كسمك", "كس امك", "شرموط", "انيك", "انيكك",
+      "طيز", "طيزك", "زرقه", "افركه", "دخله", "زبي",
+      "مص", "الحراش", "خكري", "سندولة"
     ];
 
     function normalizeArabic(text) {
       return String(text || "")
         .toLowerCase()
-        .replace(/[\u064B-\u065F\u0670]/g, "")
-        .replace(/[إأآا]/g, "ا")
-        .replace(/ى/g, "ي")
+        .normalize("NFKC")
+        .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+        .replace(/[إأآٱ]/g, "ا")
+        .replace(/[ىي]/g, "ي")
         .replace(/ة/g, "ه")
+        .replace(/ؤ/g, "و")
+        .replace(/ئ/g, "ي")
+        .replace(/پ/g, "ب")
+        .replace(/چ/g, "ج")
+        .replace(/ڤ/g, "ف")
+        .replace(/گ/g, "ك")
         .replace(/(.)\1{2,}/g, "$1")
         .replace(/[^a-z0-9\u0621-\u064A\s]/g, " ")
         .replace(/\s+/g, " ")
@@ -345,13 +339,20 @@
 
     function containsBannedWord(text) {
       const normalized = normalizeArabic(text);
+      const words = normalized.split(" ").filter(Boolean);
       const compact = normalized.replace(/\s+/g, "");
 
       return BANNED_WORDS.some((word) => {
         const cleanWord = normalizeArabic(word);
         if (!cleanWord) return false;
+
         const compactWord = cleanWord.replace(/\s+/g, "");
-        return normalized.includes(cleanWord) || compact.includes(compactWord);
+        const exactMatch = words.includes(cleanWord);
+        const phraseMatch = normalized.includes(cleanWord);
+        // الكلمات القصيرة لا تُطابق داخل كلمات أخرى لتقليل الحظر الخاطئ.
+        const disguisedMatch = compactWord.length >= 4 && compact.includes(compactWord);
+
+        return exactMatch || phraseMatch || disguisedMatch;
       });
     }
 
@@ -431,6 +432,11 @@
       e.preventDefault();
       const name = nicknameInput.value.trim();
       if (!name) return;
+      if (containsBannedWord(name)) {
+        alert("الاسم يحتوي على كلمة غير مسموحة. اختر اسمًا محترمًا من فضلك.");
+        nicknameInput.focus();
+        return;
+      }
       currentUser = { name, grade: selectedGrade };
       closeLogin();
       enterDashboard();
@@ -698,8 +704,10 @@
       const text = input.value.trim();
       if (!text) return;
 
-      if (!isAdmin && containsBannedWord(text)) {
-        return alert("الرسالة تحتوي على كلمة غير مسموحة في المجتمع.");
+      // يطبق الفلتر على الجميع، بما في ذلك المشرف.
+      if (containsBannedWord(text)) {
+        input.value = "";
+        return alert("لم تُرسل الرسالة لأنها تحتوي على كلمة غير مسموحة في المجتمع.");
       }
 
       const targetGrade = isAdmin ? adminGradeSelect.value : currentUser.grade;
