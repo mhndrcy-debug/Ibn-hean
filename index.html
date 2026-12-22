@@ -1,245 +1,97 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>مجتمع طلاب ابن حيان</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <style>
-    :root {
-      --cream: #FDF5E6;
-      --cream-soft: #FAF0DC;
-      --dark: #1F1F1F;
-      --border: #1A1A1A;
+document.getElementById("chatForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!db) return alert("Firebase غير متصل.");
+      const input = document.getElementById("chatInput");
+      const sendBtn = document.getElementById("sendBtn");
+      const text = input.value.trim();
+      if (!text || !currentUser.name) return;
+
+      const activeGrade = isAdmin ? adminGradeSelect.value : currentUser.grade;
+      sendBtn.disabled = true;
+
+      try {
+        await addDoc(collection(db, "chats"), {
+          grade: activeGrade,
+          author: currentUser.name,
+          isAdmin,
+          text,
+          createdAt: serverTimestamp()
+        });
+        input.value = "";
+        input.focus();
+      } catch (err) {
+        console.error(err);
+        alert("تعذر إرسال الرسالة: تحقق من صلاحيات Firestore Rules.");
+      } finally {
+        sendBtn.disabled = false;
+      }
+    });
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
     }
-    * { box-sizing: border-box; font-family: 'Tajawal', sans-serif; }
-    body {
-      margin: 0;
-      background-color: var(--cream);
-      color: var(--dark);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
+
+    function isSafeUrl(url) {
+      try {
+        const parsed = new URL(url);
+        return parsed.protocol === "https:" || parsed.protocol === "http:";
+      } catch {
+        return false;
+      }
     }
-    .neo-box {
-      border: 2px solid var(--border);
-      box-shadow: 4px 4px 0px var(--border);
-      background: #FFFFFF;
-    }
-    .neo-btn {
-      border: 2px solid var(--border);
-      transition: transform 0.1s ease, box-shadow 0.1s ease;
-    }
-    .neo-btn:active {
-      transform: translate(2px, 2px);
-      box-shadow: none;
-    }
-  </style>
-</head>
-<body>
 
-  <!-- الهيدر العلوي -->
-  <header class="bg-[#1F1F1F] text-white px-4 md:px-8 py-3 border-b-2 border-black">
-    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div id="headerBrand" class="flex items-center gap-2.5 cursor-pointer">
-          <div class="w-8 h-8 rounded-full bg-white text-[#1F1F1F] font-extrabold flex items-center justify-center text-sm border border-black">ح</div>
-          <span class="font-bold text-base md:text-lg">مجتمع طلاب ابن حيان</span>
-        </div>
+    document.getElementById("libForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!db) return alert("Firebase غير متصل.");
+      if (!isAdmin) return alert("إضافة الملفات متاحة للمشرف فقط.");
 
-        <div id="headerUserBar" class="hidden flex items-center gap-2">
-          <button id="backHomeBtn" class="bg-[#2C2C2C] hover:bg-[#3A3A3A] text-white text-xs md:text-sm px-3 py-1.5 rounded-full border border-white/20">
-            ← العودة للرئيسية
-          </button>
-          <div class="flex items-center gap-2 bg-[#2C2C2C] px-3 py-1 rounded-full border border-white/20 text-xs md:text-sm">
-            <span id="userNameBadge" class="font-bold"></span>
-            <span id="userGradeBadge" class="bg-white text-[#1F1F1F] px-2 py-0.5 rounded-full text-xs font-bold"></span>
-          </div>
-        </div>
-      </div>
+      const title = document.getElementById("libTitleInput").value.trim();
+      const section = document.getElementById("libSectionSelect").value;
+      const activeGrade = adminGradeSelect.value;
+      if (!title) return;
 
-      <div class="flex items-center gap-2">
-        <a id="contactAdminBtn" href="#" target="_blank" rel="noopener noreferrer"
-           class="bg-white text-[#1F1F1F] text-xs md:text-sm font-bold px-3.5 py-1.5 rounded-full neo-btn">
-          📞 التواصل مع المشرف
-        </a>
-        <button id="adminToggleBtn" class="hidden bg-white text-[#1F1F1F] text-xs md:text-sm font-bold px-3.5 py-1.5 rounded-full neo-btn">
-          🔒 وضع المشرف
-        </button>
-      </div>
-    </div>
-  </header>
+      let url = "";
 
-  <!-- المحتوى الرئيسي -->
-  <main class="flex-1">
+      if (libMode === "link") {
+        url = libUrlInput.value.trim();
+        if (!isSafeUrl(url)) {
+          return alert("الرجاء إدخال رابط صحيح يبدأ بـ https:// أو http://");
+        }
+      } else {
+        const file = libPdfInput.files?.[0];
+        if (!file) return alert("اختر ملف PDF أولاً.");
+        const maxBytes = 700 * 1024;
+        if (file.size > maxBytes) {
+          return alert("حجم ملف PDF يتجاوز 700KB. استخدم رابط Drive أفضل.");
+        }
+        try {
+          url = await readFileAsDataUrl(file);
+        } catch (err) {
+          console.error(err);
+          return alert("تعذر قراءة ملف PDF.");
+        }
+      }
 
-    <!-- 1. الصفحة الرئيسية -->
-    <section id="landingView" class="max-w-5xl mx-auto px-6 py-14 md:py-20">
-      <div class="grid md:grid-cols-2 gap-12 items-center">
-        <div class="text-right space-y-6 order-1">
-          <h1 class="text-5xl md:text-6xl font-extrabold leading-tight text-[#1A1A1A]">
-            مجتمع طلاب ابن حيان
-          </h1>
-          <div>
-            <button id="openLoginBtn" class="bg-[#1F1F1F] hover:bg-black text-white font-bold text-lg px-8 py-3 rounded-xl neo-btn shadow-[4px_4px_0px_#000]">
-              تعال نحتاجك
-            </button>
-          </div>
-          <div class="text-sm md:text-base font-medium leading-8 text-[#2A2A2A] max-w-md">
-            <p class="font-bold">اسلممممم حيك يالشريف</p>
-            <p>هذا موقع سويناه احنا كـ طلاب لـ طلاب ابن حيان</p>
-            <p>نساعد بعضنا هنا ونكون أقرب لبعض</p>
-            <p>المطلوب منك الأدب والالتزام بالقيم الأخلاقية</p>
-            <p>ومساعدة إخوانك المسلمين</p>
-          </div>
-        </div>
-
-        <div class="flex justify-center order-2">
-          <svg viewBox="0 0 360 300" class="w-full max-w-sm" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M180 25V55M125 45L142 70M235 45L218 70M80 95L108 108M280 95L252 108" stroke="#1F1F1F" stroke-width="2.5" stroke-linecap="round"/>
-            <path d="M162 72H198V90C198 101 190 109 180 109C170 109 162 101 162 90V72Z" fill="#fff" stroke="#1F1F1F" stroke-width="3"/>
-            <path d="M162 78H154C154 88 158 93 163 93M198 78H206C206 88 202 93 197 93" stroke="#1F1F1F" stroke-width="2.5" stroke-linecap="round"/>
-            <path d="M180 109V126M168 126H192" stroke="#1F1F1F" stroke-width="3" stroke-linecap="round"/>
-            <circle cx="110" cy="145" r="18" fill="#fff" stroke="#1F1F1F" stroke-width="3"/>
-            <circle cx="104" cy="143" r="2" fill="#1F1F1F"/>
-            <circle cx="116" cy="143" r="2" fill="#1F1F1F"/>
-            <path d="M104 152C107 155 113 155 116 152" stroke="#1F1F1F" stroke-width="2" stroke-linecap="round"/>
-            <path d="M84 250V188C84 176 94 166 106 166H118C130 166 140 176 140 188V250" fill="#fff" stroke="#1F1F1F" stroke-width="3"/>
-            <circle cx="250" cy="140" r="18" fill="#fff" stroke="#1F1F1F" stroke-width="3"/>
-            <circle cx="244" cy="138" r="2" fill="#1F1F1F"/>
-            <circle cx="256" cy="138" r="2" fill="#1F1F1F"/>
-            <path d="M244 147C247 150 253 150 256 147" stroke="#1F1F1F" stroke-width="2" stroke-linecap="round"/>
-            <path d="M222 250V183C222 171 232 161 244 161H256C268 161 278 171 278 183V250" fill="#fff" stroke="#1F1F1F" stroke-width="3"/>
-            <path d="M245 161L250 190L255 161" fill="#1F1F1F"/>
-            <circle cx="180" cy="168" r="20" fill="#fff" stroke="#1F1F1F" stroke-width="3"/>
-            <circle cx="173" cy="166" r="5" stroke="#1F1F1F" stroke-width="2"/>
-            <circle cx="187" cy="166" r="5" stroke="#1F1F1F" stroke-width="2"/>
-            <path d="M178 166H182" stroke="#1F1F1F" stroke-width="2"/>
-            <path d="M174 176C177 179 183 179 186 176" stroke="#1F1F1F" stroke-width="2" stroke-linecap="round"/>
-            <path d="M145 255V212C145 198 156 188 170 188H190C204 188 215 198 215 212V255" fill="#1F1F1F" stroke="#1F1F1F" stroke-width="3"/>
-            <path d="M170 188L180 212L190 188" fill="#fff"/>
-            <path d="M50 255H310" stroke="#1F1F1F" stroke-width="3" stroke-linecap="round"/>
-            <path d="M180 126L155 168M90 180L72 135M270 175L288 135" stroke="#1F1F1F" stroke-width="3" stroke-linecap="round"/>
-          </svg>
-        </div>
-      </div>
-    </section>
-
-    <!-- 2. صفحة المجتمع (الشات والمكتبة) -->
-    <section id="dashboardView" class="hidden">
-      <div class="border-b-2 border-[#1A1A1A] bg-[#FDF5E6]">
-        <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-2">
-            <button id="tabChatBtn" class="px-4 py-2 rounded-xl font-bold text-sm neo-btn bg-[#1F1F1F] text-white">
-              الدردشة المباشرة
-            </button>
-            <button id="tabLibBtn" class="px-4 py-2 rounded-xl font-bold text-sm neo-btn bg-white text-[#1F1F1F]">
-              مكتبة المواد
-            </button>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <select id="adminGradeSelect" class="hidden neo-box text-xs font-bold px-3 py-1.5 rounded-lg bg-white">
-              <option value="أولى ثانوي">أولى ثانوي</option>
-              <option value="ثاني ثانوي">ثاني ثانوي</option>
-              <option value="ثالث ثانوي">ثالث ثانوي</option>
-            </select>
-            <span id="onlineBadge" class="bg-white border-2 border-[#1A1A1A] rounded-full px-3 py-1 text-xs font-bold flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-sky-500"></span>
-              <span id="onlineCountText">0 متصل</span>
-            </span>
-            <span id="statusPill" class="bg-white border-2 border-[#1A1A1A] rounded-full px-3 py-1 text-xs font-bold flex items-center gap-1.5">
-              <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
-              <span id="statusText">جارٍ الاتصال...</span>
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <!-- الدردشة -->
-      <div id="chatPanel" class="max-w-4xl mx-auto px-4 py-8">
-        <div class="neo-box rounded-2xl overflow-hidden flex flex-col min-h-[480px]">
-          <div class="bg-[#FAF0DC] border-b-2 border-[#1A1A1A] px-5 py-3 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-xl bg-[#1F1F1F] text-white flex items-center justify-center text-lg">🎓</div>
-              <div>
-                <h2 id="chatRoomTitle" class="font-extrabold text-lg">شات الصف</h2>
-                <p class="text-xs text-gray-600">مساحة خاصة بطلاب الصف للنقاش والمساعدة</p>
-              </div>
-            </div>
-            <span id="msgCountBadge" class="bg-white border-2 border-[#1A1A1A] rounded-full px-3 py-1 text-xs font-bold">0 رسالة</span>
-          </div>
-
-          <div id="messagesList" class="flex-1 p-5 space-y-4 overflow-y-auto max-h-[380px] bg-white">
-            <div class="text-center text-sm text-gray-500 py-8">جارٍ تحميل الرسائل...</div>
-          </div>
-
-          <form id="chatForm" class="p-3 bg-[#FAF0DC] border-t-2 border-[#1A1A1A] flex items-center gap-2">
-            <input id="chatInput" type="text" placeholder="اكتب رسالتك هنا..." required
-              class="flex-1 border-2 border-[#1A1A1A] rounded-xl px-4 py-2.5 text-sm bg-white focus:outline-none" />
-            <button id="sendBtn" type="submit" class="bg-[#1F1F1F] hover:bg-black text-white font-bold px-6 py-2.5 rounded-xl text-sm neo-btn">
-              إرسال ◄
-            </button>
-          </form>
-        </div>
-      </div>
-
-      <!-- المكتبة -->
-      <div id="libPanel" class="hidden max-w-4xl mx-auto px-4 py-8 space-y-6">
-        <div id="adminLibBox" class="hidden neo-box rounded-2xl p-5 bg-[#FAF0DC] space-y-4">
-          <h2 class="font-extrabold text-lg">إضافة ملف أو رابط للمكتبة (للمشرف فقط)</h2>
-
-          <div class="flex flex-wrap gap-2">
-            <button type="button" id="modeLinkBtn" class="px-3.5 py-1.5 rounded-xl text-xs font-bold neo-btn bg-[#1F1F1F] text-white">
-              رابط (Drive / PDF)
-            </button>
-            <button type="button" id="modePdfBtn" class="px-3.5 py-1.5 rounded-xl text-xs font-bold neo-btn bg-white text-[#1F1F1F]">
-              رفع ملف PDF صغير (≤ 700KB)
-            </button>
-          </div>
-
-          <form id="libForm" class="grid md:grid-cols-2 gap-3">
-            <input id="libTitleInput" type="text" placeholder="عنوان الملف (مثال: ملخص الفصل الأول)" required
-              class="border-2 border-[#1A1A1A] rounded-xl px-3 py-2 text-sm bg-white focus:outline-none" />
-
-            <select id="libSectionSelect" class="border-2 border-[#1A1A1A] rounded-xl px-3 py-2 text-sm font-bold bg-white focus:outline-none">
-              <option value="فيزياء">فيزياء</option>
-              <option value="كيمياء">كيمياء</option>
-              <option value="رياضيات">رياضيات</option>
-              <option value="أحياء">أحياء</option>
-              <option value="اللغة العربية">اللغة العربية</option>
-              <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
-              <option value="عام">عام</option>
-            </select>
-
-            <div id="linkFieldWrap" class="md:col-span-2">
-              <input id="libUrlInput" type="url" placeholder="رابط Google Drive أو PDF"
-                class="w-full border-2 border-[#1A1A1A] rounded-xl px-3 py-2 text-sm bg-white focus:outline-none" />
-            </div>
-
-            <div id="pdfFieldWrap" class="hidden md:col-span-2 space-y-1">
-              <input id="libPdfInput" type="file" accept="application/pdf,.pdf"
-                class="w-full border-2 border-[#1A1A1A] rounded-xl px-3 py-2 text-sm bg-white focus:outline-none" />
-              <p class="text-[11px] text-gray-600">للملفات الكبيرة استخدم «رابط Drive» أو رابط ملف من مجلد files في GitHub.</p>
-            </div>
-
-            <button type="submit" class="md:col-span-2 bg-[#1F1F1F] hover:bg-black text-white font-bold px-5 py-2.5 rounded-xl text-sm neo-btn">
-              + إضافة للمكتبة
-            </button>
-          </form>
-        </div>
-
-        <div id="studentLibNotice" class="neo-box rounded-2xl p-4 bg-[#FAF0DC] text-sm font-medium text-gray-700">
-          إضافة الملفات وترتيب الأقسام متاحة للمشرف فقط. يمكنك تصفية الملفات حسب المادة وفتحها.
-        </div>
-
-        <div id="sectionFilterBar" class="flex flex-wrap items-center gap-2">
-          <button type="button" data-section="الكل" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#1F1F1F] text-white">الكل</button>
-          <button type="button" data-section="فيزياء" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">فيزياء</button>
-          <button type="button" data-section="كيمياء" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">كيمياء</button>
-          <button type="button" data-section="رياضيات" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">رياضيات</button>
-          <button type="button" data-section="أحياء" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">أحياء</button>
-          <button type="button" data-section="اللغة العربية" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">اللغة العربية</button>
-          <button type="button" data-section="اللغة الإنجليزية" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F
+      try {
+        await addDoc(collection(db, "libraries"), {
+          grade: activeGrade,
+          section,
+          title,
+          url,
+          author: currentUser.name || "المشرف",
+          createdAt: serverTimestamp()
+        });
+        document.getElementById("libForm").reset();
+      } catch (err) {
+        console.error(err);
+        alert("تعذر إضافة الملف: تحقق من حجم المستند أو صلاحيات Firestore Rules.");
+      }
+    });
+  </script>
+</body>
+</html>
