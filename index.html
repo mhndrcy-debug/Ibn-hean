@@ -208,3 +208,109 @@
               <option value="فيزياء">فيزياء</option>
               <option value="كيمياء">كيمياء</option>
               <option value="رياضيات">رياضيات</option>
+              <option value="أحياء">أحياء</option>
+              <option value="اللغة العربية">اللغة العربية</option>
+              <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
+              <option value="عام">عام</option>
+            </select>
+
+            <div id="linkFieldWrap" class="md:col-span-2">
+              <input id="libUrlInput" type="url" placeholder="رابط Google Drive أو PDF"
+                class="w-full border-2 border-[#1A1A1A] rounded-xl px-3 py-2 text-sm bg-white focus:outline-none" />
+            </div>
+
+            <div id="pdfFieldWrap" class="hidden md:col-span-2 space-y-1">
+              <input id="libPdfInput" type="file" accept="application/pdf,.pdf"
+                class="w-full border-2 border-[#1A1A1A] rounded-xl px-3 py-2 text-sm bg-white focus:outline-none" />
+              <p class="text-[11px] text-gray-600">للملفات الكبيرة استخدم «رابط Drive» أو رابط ملف من مجلد files في GitHub.</p>
+            </div>
+
+            <button type="submit" class="md:col-span-2 bg-[#1F1F1F] hover:bg-black text-white font-bold px-5 py-2.5 rounded-xl text-sm neo-btn">
+              + إضافة للمكتبة
+            </button>
+          </form>
+        </div>
+
+        <div id="studentLibNotice" class="neo-box rounded-2xl p-4 bg-[#FAF0DC] text-sm font-medium text-gray-700">
+          إضافة الملفات وترتيب الأقسام متاحة للمشرف فقط. يمكنك تصفية الملفات حسب المادة وفتحها.
+        </div>
+
+        <div id="sectionFilterBar" class="flex flex-wrap items-center gap-2">
+          <button type="button" data-section="الكل" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#1F1F1F] text-white">الكل</button>
+          <button type="button" data-section="فيزياء" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">فيزياء</button>
+          <button type="button" data-section="كيمياء" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">كيمياء</button>
+          <button type="button" data-section="رياضيات" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">رياضيات</button>
+          <button type="button" data-section="أحياء" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">أحياء</button>
+          <button type="button" data-section="اللغة العربية" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">اللغة العربية</button>
+          <button type="button" data-section="اللغة الإنجليزية" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">اللغة الإنجليزية</button>
+          <button type="button" data-section="عام" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">عام</button>
+        </div>
+
+        <div id="libList" class="grid md:grid-cols-2 gap-4">
+          <div class="col-span-full text-center text-sm text-gray-500 py-8 neo-box rounded-2xl">لا توجد ملفات مضافة لهذا الصف بعد.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- الفوتر -->
+  <footer class="bg-[#1F1F1F] text-white text-center py-3 text-xs md:text-sm border-t-2 border-black">
+    مجتمع طلاب ابن حيان • صُنع بحب من الطلاب للطلاب
+  </footer>
+
+  <!-- نافذة الدخول -->
+  <div id="loginModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="neo-box rounded-2xl w-full max-w-md overflow-hidden bg-white">
+      <div class="bg-[#FAF0DC] border-b-2 border-[#1A1A1A] px-5 py-3 flex items-center justify-between">
+        <span class="font-extrabold text-base">👤 الاسم المستعار والصف</span>
+        <button id="closeLoginBtn" class="text-xl font-bold leading-none">×</button>
+      </div>
+      <form id="loginForm" class="p-5 space-y-4">
+        <p class="text-sm text-gray-700 leading-6">
+          ادخل بدون حساب! اكتب اسمك المستعار واختر صفك لتفتح لك غرفة شات ومكتبة صفك فقط.
+        </p>
+        <div>
+          <label class="block text-sm font-bold mb-1.5">الاسم المستعار</label>
+          <input id="nicknameInput" type="text" required placeholder="مثال: فهد، أبو محمد، طالب مجتهد..."
+            class="w-full border-2 border-[#1A1A1A] rounded-xl px-4 py-2.5 text-sm focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-sm font-bold mb-2">اختر الصف</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-grade="أولى ثانوي" class="grade-choice neo-btn rounded-xl py-2.5 text-xs md:text-sm font-bold bg-white text-[#1F1F1F]">أولى ثانوي</button>
+            <button type="button" data-grade="ثاني ثانوي" class="grade-choice neo-btn rounded-xl py-2.5 text-xs md:text-sm font-bold bg-white text-[#1F1F1F]">ثاني ثانوي</button>
+            <button type="button" data-grade="ثالث ثانوي" class="grade-choice neo-btn rounded-xl py-2.5 text-xs md:text-sm font-bold bg-[#1F1F1F] text-white">ثالث ثانوي</button>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 pt-2">
+          <button type="submit" class="flex-1 bg-[#1F1F1F] hover:bg-black text-white font-bold py-2.5 rounded-xl neo-btn">دخول</button>
+          <button type="button" id="cancelLoginBtn" class="px-5 py-2.5 rounded-xl font-bold bg-white neo-btn">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Firebase Firestore -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+    import {
+      getFirestore, collection, addDoc, onSnapshot, query, where, deleteDoc, doc, setDoc, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBWWu9xvaSdTySdYcZwAepGk594Y2nB_jI",
+      authDomain: "ibn-hean.firebaseapp.com",
+      projectId: "ibn-hean",
+      storageBucket: "ibn-hean.firebasestorage.app",
+      messagingSenderId: "644052660238",
+      appId: "1:644052660238:web:8796350ebaeac4c9540c5f",
+      measurementId: "G-M3XSDHCW7F"
+    };
+
+    const ADMIN_CODE = "7706";
+    const ADMIN_WHATSAPP = "966545610311";
+
+    const contactAdminBtn = document.getElementById("contactAdminBtn");
+    contactAdminBtn.href = `https://wa.me/${ADMIN_WHATSAPP}?text=${encodeURIComponent("السلام عليكم، أحتاج مساعدة في مجتمع طلاب ابن حيان.")}`;
+
+    let db = null;
