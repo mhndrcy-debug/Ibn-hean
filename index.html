@@ -188,7 +188,6 @@
 
       <!-- المكتبة -->
       <div id="libPanel" class="hidden max-w-4xl mx-auto px-4 py-8 space-y-6">
-        <!-- يظهر للمشرف فقط -->
         <div id="adminLibBox" class="hidden neo-box rounded-2xl p-5 bg-[#FAF0DC] space-y-4">
           <h2 class="font-extrabold text-lg">إضافة ملف أو رابط للمكتبة (للمشرف فقط)</h2>
 
@@ -223,7 +222,7 @@
             <div id="pdfFieldWrap" class="hidden md:col-span-2 space-y-1">
               <input id="libPdfInput" type="file" accept="application/pdf,.pdf"
                 class="w-full border-2 border-[#1A1A1A] rounded-xl px-3 py-2 text-sm bg-white focus:outline-none" />
-              <p class="text-[11px] text-gray-600">للملفات الكبيرة استخدم «رابط Drive» أفضل.</p>
+              <p class="text-[11px] text-gray-600">للملفات الكبيرة استخدم «رابط Drive» أو رابط ملف من مجلد files في GitHub.</p>
             </div>
 
             <button type="submit" class="md:col-span-2 bg-[#1F1F1F] hover:bg-black text-white font-bold px-5 py-2.5 rounded-xl text-sm neo-btn">
@@ -236,7 +235,6 @@
           إضافة الملفات وترتيب الأقسام متاحة للمشرف فقط. يمكنك تصفية الملفات حسب المادة وفتحها.
         </div>
 
-        <!-- شريط تصفية الأقسام للطلاب والمشرف -->
         <div id="sectionFilterBar" class="flex flex-wrap items-center gap-2">
           <button type="button" data-section="الكل" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#1F1F1F] text-white">الكل</button>
           <button type="button" data-section="فيزياء" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">فيزياء</button>
@@ -311,66 +309,51 @@
 
     const ADMIN_CODE = "7706";
     const ADMIN_WHATSAPP = "966545610311";
-    
-// قائمة الكلمات والعبارات المحظورة
-const BANNED_WORDS = [
-  "قحبة",
-  "كسمك",
-  "كس امك",
-  "شرموط",
-  "انيك",
-  "انيكك",
-  "طيز",
-  "طيزك",
-  "زرقه",
-  "افركه",
-  "دخله",
-  "زبي",
-  "مص",
-  "الحراش",
-  "خكري",
-  "سندولة"
-];
 
-function normalizeArabic(text) {
-  return String(text || "")
-    .toLowerCase()
-    .normalize("NFKC")
-    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
-    .replace(/[إأآٱ]/g, "ا")
-    .replace(/[ىي]/g, "ي")
-    .replace(/ة/g, "ه")
-    .replace(/ؤ/g, "و")
-    .replace(/ئ/g, "ي")
-    .replace(/پ/g, "ب")
-    .replace(/چ/g, "ج")
-    .replace(/ڤ/g, "ف")
-    .replace(/گ/g, "ك")
-    .replace(/(.)\1{2,}/g, "$1")
-    .replace(/[^a-z0-9\u0621-\u064A\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
+    // استثناء "ابن" لتجنب حظر الأسماء والعبارات الطبيعية مثل "ابن حيان"
+    const BANNED_WORDS = [
+      "قحبة",
+      "كسمك",
+      "كس امك",
+      "شرموط",
+      "انيك",
+      "انيكك",
+      "طيز",
+      "طيزك",
+      "زرقه",
+      "افركه",
+      "دخله",
+      "زبي",
+      "مص",
+      "الحراش",
+      "خكري",
+      "سندولة"
+    ];
 
-function containsBannedWord(text) {
-  const normalized = normalizeArabic(text);
-  const words = normalized.split(" ").filter(Boolean);
-  const compact = normalized.replace(/\s+/g, "");
+    function normalizeArabic(text) {
+      return String(text || "")
+        .toLowerCase()
+        .replace(/[\u064B-\u065F\u0670]/g, "")
+        .replace(/[إأآا]/g, "ا")
+        .replace(/ى/g, "ي")
+        .replace(/ة/g, "ه")
+        .replace(/(.)\1{2,}/g, "$1")
+        .replace(/[^a-z0-9\u0621-\u064A\s]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
 
-  return BANNED_WORDS.some((word) => {
-    const cleanWord = normalizeArabic(word);
-    if (!cleanWord) return false;
+    function containsBannedWord(text) {
+      const normalized = normalizeArabic(text);
+      const compact = normalized.replace(/\s+/g, "");
 
-    const compactWord = cleanWord.replace(/\s+/g, "");
-
-    return (
-      words.includes(cleanWord) ||
-      normalized.includes(cleanWord) ||
-      (compactWord.length >= 4 && compact.includes(compactWord))
-    );
-  });
-}
-
+      return BANNED_WORDS.some((word) => {
+        const cleanWord = normalizeArabic(word);
+        if (!cleanWord) return false;
+        const compactWord = cleanWord.replace(/\s+/g, "");
+        return normalized.includes(cleanWord) || compact.includes(compactWord);
+      });
+    }
 
     const contactAdminBtn = document.getElementById("contactAdminBtn");
     contactAdminBtn.href = `https://wa.me/${ADMIN_WHATSAPP}?text=${encodeURIComponent("السلام عليكم، أحتاج مساعدة في مجتمع طلاب ابن حيان.")}`;
@@ -378,7 +361,7 @@ function containsBannedWord(text) {
     let db = null;
     let currentUser = { name: "", grade: "ثالث ثانوي" };
     let isAdmin = false;
-    let libMode = "link"; // "link" | "pdf"
+    let libMode = "link";
     let activeSectionFilter = "الكل";
     let latestLibsDocs = [];
     let unsubChats = null;
@@ -535,7 +518,6 @@ function containsBannedWord(text) {
       tabChatBtn.className = "px-4 py-2 rounded-xl font-bold text-sm neo-btn bg-white text-[#1F1F1F]";
     });
 
-    // تبديل وضع الإضافة للمشرف (رابط أو PDF)
     const modeLinkBtn = document.getElementById("modeLinkBtn");
     const modePdfBtn = document.getElementById("modePdfBtn");
     const linkFieldWrap = document.getElementById("linkFieldWrap");
@@ -561,7 +543,6 @@ function containsBannedWord(text) {
       libUrlInput.value = "";
     });
 
-    // فلاتر الأقسام
     document.querySelectorAll(".sec-filter").forEach(btn => {
       btn.addEventListener("click", () => {
         activeSectionFilter = btn.dataset.section;
@@ -716,6 +697,11 @@ function containsBannedWord(text) {
       const input = document.getElementById("chatInput");
       const text = input.value.trim();
       if (!text) return;
+
+      if (!isAdmin && containsBannedWord(text)) {
+        return alert("الرسالة تحتوي على كلمة غير مسموحة في المجتمع.");
+      }
+
       const targetGrade = isAdmin ? adminGradeSelect.value : currentUser.grade;
 
       try {
@@ -755,7 +741,7 @@ function containsBannedWord(text) {
         const file = libPdfInput.files?.[0];
         if (!file) return alert("اختر ملف PDF أولاً.");
         if (file.size > 700 * 1024) {
-          return alert("حجم ملف PDF أكبر من 700KB. ارفعه على Google Drive وضع رابطه هنا.");
+          return alert("حجم ملف PDF أكبر من 700KB. ارفعه في مجلد files داخل GitHub وضع رابطه.");
         }
         finalUrl = await readFileAsDataUrl(file);
       } else {
