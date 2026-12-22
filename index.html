@@ -137,7 +137,7 @@
               الدردشة المباشرة
             </button>
             <button id="tabLibBtn" class="px-4 py-2 rounded-xl font-bold text-sm neo-btn bg-white text-[#1F1F1F]">
-              مكتبة Google Drive
+              مكتبة المواد
             </button>
           </div>
           <div class="flex flex-wrap items-center gap-2">
@@ -189,21 +189,63 @@
       <!-- المكتبة -->
       <div id="libPanel" class="hidden max-w-4xl mx-auto px-4 py-8 space-y-6">
         <!-- يظهر للمشرف فقط -->
-        <div id="adminLibBox" class="hidden neo-box rounded-2xl p-5 bg-[#FAF0DC]">
-          <h2 class="font-extrabold text-lg mb-3">إضافة ملف أو رابط للمكتبة (للمشرف فقط)</h2>
-          <form id="libForm" class="grid md:grid-cols-3 gap-3">
-            <input id="libTitleInput" type="text" placeholder="عنوان الملف (مثال: ملخص فيزياء)" required
+        <div id="adminLibBox" class="hidden neo-box rounded-2xl p-5 bg-[#FAF0DC] space-y-4">
+          <h2 class="font-extrabold text-lg">إضافة ملف أو رابط للمكتبة (للمشرف فقط)</h2>
+
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="modeLinkBtn" class="px-3.5 py-1.5 rounded-xl text-xs font-bold neo-btn bg-[#1F1F1F] text-white">
+              رابط (Drive / PDF)
+            </button>
+            <button type="button" id="modePdfBtn" class="px-3.5 py-1.5 rounded-xl text-xs font-bold neo-btn bg-white text-[#1F1F1F]">
+              رفع ملف PDF صغير (≤ 700KB)
+            </button>
+          </div>
+
+          <form id="libForm" class="grid md:grid-cols-2 gap-3">
+            <input id="libTitleInput" type="text" placeholder="عنوان الملف (مثال: ملخص الفصل الأول)" required
               class="border-2 border-[#1A1A1A] rounded-xl px-3 py-2 text-sm bg-white focus:outline-none" />
-            <input id="libUrlInput" type="url" placeholder="رابط Google Drive أو PDF" required
-              class="border-2 border-[#1A1A1A] rounded-xl px-3 py-2 text-sm bg-white focus:outline-none" />
-            <button type="submit" class="bg-[#1F1F1F] hover:bg-black text-white font-bold px-5 py-2 rounded-xl text-sm neo-btn">
+
+            <select id="libSectionSelect" class="border-2 border-[#1A1A1A] rounded-xl px-3 py-2 text-sm font-bold bg-white focus:outline-none">
+              <option value="فيزياء">فيزياء</option>
+              <option value="كيمياء">كيمياء</option>
+              <option value="رياضيات">رياضيات</option>
+              <option value="أحياء">أحياء</option>
+              <option value="اللغة العربية">اللغة العربية</option>
+              <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
+              <option value="عام">عام</option>
+            </select>
+
+            <div id="linkFieldWrap" class="md:col-span-2">
+              <input id="libUrlInput" type="url" placeholder="رابط Google Drive أو PDF"
+                class="w-full border-2 border-[#1A1A1A] rounded-xl px-3 py-2 text-sm bg-white focus:outline-none" />
+            </div>
+
+            <div id="pdfFieldWrap" class="hidden md:col-span-2 space-y-1">
+              <input id="libPdfInput" type="file" accept="application/pdf,.pdf"
+                class="w-full border-2 border-[#1A1A1A] rounded-xl px-3 py-2 text-sm bg-white focus:outline-none" />
+              <p class="text-[11px] text-gray-600">للملفات الكبيرة استخدم «رابط Drive» أفضل.</p>
+            </div>
+
+            <button type="submit" class="md:col-span-2 bg-[#1F1F1F] hover:bg-black text-white font-bold px-5 py-2.5 rounded-xl text-sm neo-btn">
               + إضافة للمكتبة
             </button>
           </form>
         </div>
 
         <div id="studentLibNotice" class="neo-box rounded-2xl p-4 bg-[#FAF0DC] text-sm font-medium text-gray-700">
-          إضافة الملفات متاحة للمشرف فقط لضمان جودة المراجع. يمكنك تصفح وفتح الملفات المتاحة لصفك.
+          إضافة الملفات وترتيب الأقسام متاحة للمشرف فقط. يمكنك تصفية الملفات حسب المادة وفتحها.
+        </div>
+
+        <!-- شريط تصفية الأقسام للطلاب والمشرف -->
+        <div id="sectionFilterBar" class="flex flex-wrap items-center gap-2">
+          <button type="button" data-section="الكل" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#1F1F1F] text-white">الكل</button>
+          <button type="button" data-section="فيزياء" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">فيزياء</button>
+          <button type="button" data-section="كيمياء" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">كيمياء</button>
+          <button type="button" data-section="رياضيات" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">رياضيات</button>
+          <button type="button" data-section="أحياء" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">أحياء</button>
+          <button type="button" data-section="اللغة العربية" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">اللغة العربية</button>
+          <button type="button" data-section="اللغة الإنجليزية" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">اللغة الإنجليزية</button>
+          <button type="button" data-section="عام" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">عام</button>
         </div>
 
         <div id="libList" class="grid md:grid-cols-2 gap-4">
@@ -268,8 +310,7 @@
     };
 
     const ADMIN_CODE = "7706";
-    // ⚠️ استبدل برقمك بصيغة دولية بدون + (مثال للسعودية: 9665XXXXXXXX)
-    const ADMIN_WHATSAPP = "9665XXXXXXXX";
+    const ADMIN_WHATSAPP = "966545610311";
 
     const contactAdminBtn = document.getElementById("contactAdminBtn");
     contactAdminBtn.href = `https://wa.me/${ADMIN_WHATSAPP}?text=${encodeURIComponent("السلام عليكم، أحتاج مساعدة في مجتمع طلاب ابن حيان.")}`;
@@ -277,6 +318,9 @@
     let db = null;
     let currentUser = { name: "", grade: "ثالث ثانوي" };
     let isAdmin = false;
+    let libMode = "link"; // "link" | "pdf"
+    let activeSectionFilter = "الكل";
+    let latestLibsDocs = [];
     let unsubChats = null;
     let unsubLibs = null;
     let unsubPresence = null;
@@ -361,6 +405,7 @@
         adminLibBox.classList.add("hidden");
         studentLibNotice.classList.remove("hidden");
       }
+      renderLibraries();
     }
 
     function enterDashboard() {
@@ -430,6 +475,44 @@
       tabChatBtn.className = "px-4 py-2 rounded-xl font-bold text-sm neo-btn bg-white text-[#1F1F1F]";
     });
 
+    // تبديل وضع الإضافة للمشرف (رابط أو PDF)
+    const modeLinkBtn = document.getElementById("modeLinkBtn");
+    const modePdfBtn = document.getElementById("modePdfBtn");
+    const linkFieldWrap = document.getElementById("linkFieldWrap");
+    const pdfFieldWrap = document.getElementById("pdfFieldWrap");
+    const libUrlInput = document.getElementById("libUrlInput");
+    const libPdfInput = document.getElementById("libPdfInput");
+
+    modeLinkBtn.addEventListener("click", () => {
+      libMode = "link";
+      modeLinkBtn.className = "px-3.5 py-1.5 rounded-xl text-xs font-bold neo-btn bg-[#1F1F1F] text-white";
+      modePdfBtn.className = "px-3.5 py-1.5 rounded-xl text-xs font-bold neo-btn bg-white text-[#1F1F1F]";
+      linkFieldWrap.classList.remove("hidden");
+      pdfFieldWrap.classList.add("hidden");
+      libPdfInput.value = "";
+    });
+
+    modePdfBtn.addEventListener("click", () => {
+      libMode = "pdf";
+      modePdfBtn.className = "px-3.5 py-1.5 rounded-xl text-xs font-bold neo-btn bg-[#1F1F1F] text-white";
+      modeLinkBtn.className = "px-3.5 py-1.5 rounded-xl text-xs font-bold neo-btn bg-white text-[#1F1F1F]";
+      pdfFieldWrap.classList.remove("hidden");
+      linkFieldWrap.classList.add("hidden");
+      libUrlInput.value = "";
+    });
+
+    // فلاتر الأقسام
+    document.querySelectorAll(".sec-filter").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activeSectionFilter = btn.dataset.section;
+        document.querySelectorAll(".sec-filter").forEach(b => {
+          b.className = "sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold " +
+            (b === btn ? "bg-[#1F1F1F] text-white" : "bg-white text-[#1F1F1F]");
+        });
+        renderLibraries();
+      });
+    });
+
     adminToggleBtn.addEventListener("click", () => {
       if (isAdmin) {
         isAdmin = false;
@@ -463,6 +546,53 @@
     function formatTime(ts) {
       if (!ts || !ts.toDate) return "الآن";
       return ts.toDate().toLocaleTimeString("ar-SA", { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function renderLibraries() {
+      const filtered = activeSectionFilter === "الكل"
+        ? latestLibsDocs
+        : latestLibsDocs.filter(item => (item.section || "عام") === activeSectionFilter);
+
+      if (filtered.length === 0) {
+        libList.innerHTML = `<div class="col-span-full text-center text-sm text-gray-500 py-8 neo-box rounded-2xl">لا توجد ملفات في قسم «${escapeHtml(activeSectionFilter)}» لهذا الصف بعد.</div>`;
+        return;
+      }
+
+      libList.innerHTML = filtered.map(item => {
+        const isDataPdf = typeof item.url === "string" && item.url.startsWith("data:application/pdf");
+        const linkAttrs = isDataPdf
+          ? `href="${item.url}" download="${escapeHtml((item.title || "file") + ".pdf")}"`
+          : `href="${escapeHtml(item.url || "#")}" target="_blank" rel="noopener noreferrer"`;
+
+        return `
+          <div class="neo-box rounded-2xl p-4 flex flex-col justify-between gap-3 bg-white">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="bg-[#FAF0DC] border border-[#1A1A1A] px-2.5 py-0.5 rounded-full text-[11px] font-bold">
+                  ${escapeHtml(item.section || "عام")}
+                </span>
+                <span class="text-[11px] text-gray-500">${isDataPdf ? "PDF مرفوع" : "رابط"}</span>
+              </div>
+              <h3 class="font-bold text-base">${escapeHtml(item.title || "ملف")}</h3>
+              <p class="text-xs text-gray-500 mt-1">أضيف بواسطة: ${escapeHtml(item.author || "المشرف")}</p>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <a ${linkAttrs} class="bg-[#1F1F1F] text-white text-xs font-bold px-4 py-2 rounded-xl neo-btn">
+                ${isDataPdf ? "تحميل PDF ↓" : "فتح الملف ↗"}
+              </a>
+              ${isAdmin ? `<button data-del-lib="${item.id}" class="text-xs text-red-600 font-bold hover:underline">حذف</button>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      libList.querySelectorAll("[data-del-lib]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          if (!isAdmin) return;
+          try { await deleteDoc(doc(db, "libraries", btn.dataset.delLib)); }
+          catch (err) { alert("تعذر الحذف: تحقق من صلاحيات Firestore Rules."); }
+        });
+      });
     }
 
     function subscribeToGrade(grade) {
@@ -502,6 +632,7 @@
         messagesList.scrollTop = messagesList.scrollHeight;
         messagesList.querySelectorAll("[data-del-chat]").forEach(btn => {
           btn.addEventListener("click", async () => {
+            if (!isAdmin) return;
             try { await deleteDoc(doc(db, "chats", btn.dataset.delChat)); }
             catch (err) { alert("تعذر الحذف: تحقق من صلاحيات Firestore Rules."); }
           });
@@ -513,36 +644,9 @@
 
       const libsQ = query(collection(db, "libraries"), where("grade", "==", grade));
       unsubLibs = onSnapshot(libsQ, (snap) => {
-        const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        docs.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-
-        if (docs.length === 0) {
-          libList.innerHTML = `<div class="col-span-full text-center text-sm text-gray-500 py-8 neo-box rounded-2xl">لا توجد ملفات مضافة لهذا الصف بعد.</div>`;
-          return;
-        }
-
-        libList.innerHTML = docs.map(item => `
-          <div class="neo-box rounded-2xl p-4 flex flex-col justify-between gap-3 bg-white">
-            <div>
-              <h3 class="font-bold text-base">${escapeHtml(item.title || "ملف")}</h3>
-              <p class="text-xs text-gray-500 mt-1">أضيف بواسطة: ${escapeHtml(item.author || "المشرف")}</p>
-            </div>
-            <div class="flex items-center justify-between gap-2">
-              <a href="${escapeHtml(item.url || "#")}" target="_blank" rel="noopener noreferrer"
-                 class="bg-[#1F1F1F] text-white text-xs font-bold px-4 py-2 rounded-xl neo-btn">
-                فتح الملف ↗
-              </a>
-              ${isAdmin ? `<button data-del-lib="${item.id}" class="text-xs text-red-600 font-bold hover:underline">حذف</button>` : ""}
-            </div>
-          </div>
-        `).join("");
-
-        libList.querySelectorAll("[data-del-lib]").forEach(btn => {
-          btn.addEventListener("click", async () => {
-            try { await deleteDoc(doc(db, "libraries", btn.dataset.delLib)); }
-            catch (err) { alert("تعذر الحذف: تحقق من صلاحيات Firestore Rules."); }
-          });
-        });
+        latestLibsDocs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        latestLibsDocs.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+        renderLibraries();
       });
     }
 
@@ -564,31 +668,56 @@
         input.value = "";
       } catch (err) {
         console.error(err);
-        alert("فشل الإرسال: تأكد من القيم في firebaseConfig ومن نشر Rules في Firestore.");
+        alert("فشل الإرسال: تأكد من إعدادات Firebase و Rules.");
       }
     });
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
 
     document.getElementById("libForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!isAdmin) return alert("إضافة الملفات متاحة للمشرف فقط.");
       if (!db) return alert("Firebase غير متصل.");
-      const titleInput = document.getElementById("libTitleInput");
-      const urlInput = document.getElementById("libUrlInput");
+
+      const title = document.getElementById("libTitleInput").value.trim();
+      const section = document.getElementById("libSectionSelect").value;
       const targetGrade = adminGradeSelect.value || currentUser.grade;
+
+      let finalUrl = "";
+      if (libMode === "pdf") {
+        const file = libPdfInput.files?.[0];
+        if (!file) return alert("اختر ملف PDF أولاً.");
+        if (file.size > 700 * 1024) {
+          return alert("حجم ملف PDF أكبر من 700KB. ارفعه على Google Drive وضع رابطه هنا.");
+        }
+        finalUrl = await readFileAsDataUrl(file);
+      } else {
+        finalUrl = libUrlInput.value.trim();
+        if (!finalUrl) return alert("أدخل رابط الملف.");
+      }
 
       try {
         await addDoc(collection(db, "libraries"), {
-          title: titleInput.value.trim(),
-          url: urlInput.value.trim(),
+          title,
+          section,
+          url: finalUrl,
           author: currentUser.name || "المشرف",
           grade: targetGrade,
           createdAt: serverTimestamp()
         });
-        titleInput.value = "";
-        urlInput.value = "";
+        document.getElementById("libTitleInput").value = "";
+        libUrlInput.value = "";
+        libPdfInput.value = "";
       } catch (err) {
         console.error(err);
-        alert("فشلت الإضافة: تأكد من إعدادات Firebase و Rules.");
+        alert("فشلت الإضافة: قد يكون حجم الملف كبيرًا أو صلاحيات Firestore غير مفعلة.");
       }
     });
   </script>
