@@ -4,8 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>مجتمع طلاب ابن حيان</title>
-  <link rel="icon" type="image/png" href="favicon.png" />
-  <link rel="apple-touch-icon" href="favicon.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -48,8 +46,7 @@
     <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
         <div id="headerBrand" class="flex items-center gap-2.5 cursor-pointer">
-          <img src="favicon.png" alt="شعار مجتمع طلاب ابن حيان"
-               class="w-9 h-9 rounded-full bg-white object-cover border border-black" />
+          <div class="w-8 h-8 rounded-full bg-white text-[#1F1F1F] font-extrabold flex items-center justify-center text-sm border border-black">ح</div>
           <span class="font-bold text-base md:text-lg">مجتمع طلاب ابن حيان</span>
         </div>
 
@@ -191,12 +188,13 @@
 
       <!-- المكتبة -->
       <div id="libPanel" class="hidden max-w-4xl mx-auto px-4 py-8 space-y-6">
+        <!-- يظهر للمشرف فقط -->
         <div id="adminLibBox" class="hidden neo-box rounded-2xl p-5 bg-[#FAF0DC] space-y-4">
           <h2 class="font-extrabold text-lg">إضافة ملف أو رابط للمكتبة (للمشرف فقط)</h2>
 
           <div class="flex flex-wrap gap-2">
             <button type="button" id="modeLinkBtn" class="px-3.5 py-1.5 rounded-xl text-xs font-bold neo-btn bg-[#1F1F1F] text-white">
-              رابط (Drive / GitHub Pages)
+              رابط (Drive / PDF)
             </button>
             <button type="button" id="modePdfBtn" class="px-3.5 py-1.5 rounded-xl text-xs font-bold neo-btn bg-white text-[#1F1F1F]">
               رفع ملف PDF صغير (≤ 700KB)
@@ -218,14 +216,14 @@
             </select>
 
             <div id="linkFieldWrap" class="md:col-span-2">
-              <input id="libUrlInput" type="url" placeholder="رابط Google Drive أو GitHub Pages PDF"
+              <input id="libUrlInput" type="url" placeholder="رابط Google Drive أو PDF"
                 class="w-full border-2 border-[#1A1A1A] rounded-xl px-3 py-2 text-sm bg-white focus:outline-none" />
             </div>
 
             <div id="pdfFieldWrap" class="hidden md:col-span-2 space-y-1">
               <input id="libPdfInput" type="file" accept="application/pdf,.pdf"
                 class="w-full border-2 border-[#1A1A1A] rounded-xl px-3 py-2 text-sm bg-white focus:outline-none" />
-              <p class="text-[11px] text-gray-600">للملفات الكبيرة ارفعها في مجلد files داخل المستودع ثم ضع رابطها.</p>
+              <p class="text-[11px] text-gray-600">للملفات الكبيرة استخدم «رابط Drive» أفضل.</p>
             </div>
 
             <button type="submit" class="md:col-span-2 bg-[#1F1F1F] hover:bg-black text-white font-bold px-5 py-2.5 rounded-xl text-sm neo-btn">
@@ -238,6 +236,7 @@
           إضافة الملفات وترتيب الأقسام متاحة للمشرف فقط. يمكنك تصفية الملفات حسب المادة وفتحها.
         </div>
 
+        <!-- شريط تصفية الأقسام للطلاب والمشرف -->
         <div id="sectionFilterBar" class="flex flex-wrap items-center gap-2">
           <button type="button" data-section="الكل" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#1F1F1F] text-white">الكل</button>
           <button type="button" data-section="فيزياء" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">فيزياء</button>
@@ -319,7 +318,7 @@
     let db = null;
     let currentUser = { name: "", grade: "ثالث ثانوي" };
     let isAdmin = false;
-    let libMode = "link";
+    let libMode = "link"; // "link" | "pdf"
     let activeSectionFilter = "الكل";
     let latestLibsDocs = [];
     let unsubChats = null;
@@ -476,6 +475,7 @@
       tabChatBtn.className = "px-4 py-2 rounded-xl font-bold text-sm neo-btn bg-white text-[#1F1F1F]";
     });
 
+    // تبديل وضع الإضافة للمشرف (رابط أو PDF)
     const modeLinkBtn = document.getElementById("modeLinkBtn");
     const modePdfBtn = document.getElementById("modePdfBtn");
     const linkFieldWrap = document.getElementById("linkFieldWrap");
@@ -501,6 +501,7 @@
       libUrlInput.value = "";
     });
 
+    // فلاتر الأقسام
     document.querySelectorAll(".sec-filter").forEach(btn => {
       btn.addEventListener("click", () => {
         activeSectionFilter = btn.dataset.section;
@@ -642,4 +643,83 @@
       });
 
       const libsQ = query(collection(db, "libraries"), where("grade", "==", grade));
-      unsubLibs =
+      unsubLibs = onSnapshot(libsQ, (snap) => {
+        latestLibsDocs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        latestLibsDocs.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+        renderLibraries();
+      });
+    }
+
+    document.getElementById("chatForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!db) return alert("Firebase غير متصل.");
+      const input = document.getElementById("chatInput");
+      const text = input.value.trim();
+      if (!text) return;
+      const targetGrade = isAdmin ? adminGradeSelect.value : currentUser.grade;
+
+      try {
+        await addDoc(collection(db, "chats"), {
+          text,
+          author: currentUser.name,
+          grade: targetGrade,
+          createdAt: serverTimestamp()
+        });
+        input.value = "";
+      } catch (err) {
+        console.error(err);
+        alert("فشل الإرسال: تأكد من إعدادات Firebase و Rules.");
+      }
+    });
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    document.getElementById("libForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!isAdmin) return alert("إضافة الملفات متاحة للمشرف فقط.");
+      if (!db) return alert("Firebase غير متصل.");
+
+      const title = document.getElementById("libTitleInput").value.trim();
+      const section = document.getElementById("libSectionSelect").value;
+      const targetGrade = adminGradeSelect.value || currentUser.grade;
+
+      let finalUrl = "";
+      if (libMode === "pdf") {
+        const file = libPdfInput.files?.[0];
+        if (!file) return alert("اختر ملف PDF أولاً.");
+        if (file.size > 700 * 1024) {
+          return alert("حجم ملف PDF أكبر من 700KB. ارفعه على Google Drive وضع رابطه هنا.");
+        }
+        finalUrl = await readFileAsDataUrl(file);
+      } else {
+        finalUrl = libUrlInput.value.trim();
+        if (!finalUrl) return alert("أدخل رابط الملف.");
+      }
+
+      try {
+        await addDoc(collection(db, "libraries"), {
+          title,
+          section,
+          url: finalUrl,
+          author: currentUser.name || "المشرف",
+          grade: targetGrade,
+          createdAt: serverTimestamp()
+        });
+        document.getElementById("libTitleInput").value = "";
+        libUrlInput.value = "";
+        libPdfInput.value = "";
+      } catch (err) {
+        console.error(err);
+        alert("فشلت الإضافة: قد يكون حجم الملف كبيرًا أو صلاحيات Firestore غير مفعلة.");
+      }
+    });
+  </script>
+</body>
+</html>
