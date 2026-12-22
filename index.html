@@ -311,24 +311,66 @@
 
     const ADMIN_CODE = "7706";
     const ADMIN_WHATSAPP = "966545610311";
-    const BANNED_WORDS = [
-      "قحبة",
-      "كسمك",
-      "كس امك",
-      "شرموط",
-      "انيك",
-      "انيكك",
-      "طيز",
-      "طيزك",
-      "زرقه",
-      "افركه",
-      "دخله",
-      "زبي",
-      "مص",
-      "الحراش",
-      "خكري",
-      "سندولة"
-    ];
+    
+// قائمة الكلمات والعبارات المحظورة
+const BANNED_WORDS = [
+  "قحبة",
+  "كسمك",
+  "كس امك",
+  "شرموط",
+  "انيك",
+  "انيكك",
+  "طيز",
+  "طيزك",
+  "زرقه",
+  "افركه",
+  "دخله",
+  "زبي",
+  "مص",
+  "الحراش",
+  "خكري",
+  "سندولة"
+];
+
+function normalizeArabic(text) {
+  return String(text || "")
+    .toLowerCase()
+    .normalize("NFKC")
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[إأآٱ]/g, "ا")
+    .replace(/[ىي]/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/ؤ/g, "و")
+    .replace(/ئ/g, "ي")
+    .replace(/پ/g, "ب")
+    .replace(/چ/g, "ج")
+    .replace(/ڤ/g, "ف")
+    .replace(/گ/g, "ك")
+    .replace(/(.)\1{2,}/g, "$1")
+    .replace(/[^a-z0-9\u0621-\u064A\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function containsBannedWord(text) {
+  const normalized = normalizeArabic(text);
+  const words = normalized.split(" ").filter(Boolean);
+  const compact = normalized.replace(/\s+/g, "");
+
+  return BANNED_WORDS.some((word) => {
+    const cleanWord = normalizeArabic(word);
+    if (!cleanWord) return false;
+
+    const compactWord = cleanWord.replace(/\s+/g, "");
+
+    return (
+      words.includes(cleanWord) ||
+      normalized.includes(cleanWord) ||
+      (compactWord.length >= 4 && compact.includes(compactWord))
+    );
+  });
+}
+
 
     const contactAdminBtn = document.getElementById("contactAdminBtn");
     contactAdminBtn.href = `https://wa.me/${ADMIN_WHATSAPP}?text=${encodeURIComponent("السلام عليكم، أحتاج مساعدة في مجتمع طلاب ابن حيان.")}`;
