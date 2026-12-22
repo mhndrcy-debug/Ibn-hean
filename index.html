@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>مجتمع طلاب ابن حيان</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797696688711&amp;type=content-script&amp;dmn=contribution.usercontent.google.com&amp;css=1&amp;js=1&amp;gcss=1&amp;rel=1&amp;rji=1"></script>
+<script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797696688711&amp;name=AdGuard%20Assistant%20%28Beta%29&amp;name=AdGuard%20Extra%20%28Beta%29&amp;type=user-script"></script><script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
@@ -259,7 +260,7 @@
         <div id="adminPostsBox" class="hidden neo-box rounded-2xl p-5 bg-[#FAF0DC] space-y-4">
           <div>
             <h2 class="font-extrabold text-lg">إضافة منشور مدرسي</h2>
-            <p class="text-xs text-gray-600 mt-1">أضف إعلانًا أو فعالية تخص المدرسة مع رابط صورة وموعد بداية ونهاية.</p>
+            <p class="text-xs text-gray-600 mt-1">أضف إعلانًا أو فعالية تخص المدرسة مع موعد بداية ونهاية (بدون صور أو روابط).</p>
           </div>
           <form id="postForm" class="space-y-3">
             <div>
@@ -267,13 +268,6 @@
               <textarea id="postDescriptionInput" required rows="3" maxlength="1200"
                 placeholder="اكتب تفاصيل الإعلان أو الفعالية..."
                 class="w-full border-2 border-[#1A1A1A] rounded-xl px-3 py-2 text-sm bg-white focus:outline-none"></textarea>
-            </div>
-            <div>
-              <label for="postImageUrlInput" class="block text-sm font-bold mb-1.5">رابط صورة المنشور</label>
-              <input id="postImageUrlInput" type="url" required
-                placeholder="https://example.com/image.jpg أو رابط صورة من GitHub"
-                class="w-full border-2 border-[#1A1A1A] rounded-xl px-3 py-2 text-sm bg-white focus:outline-none" />
-              <p class="text-[11px] text-gray-600 mt-1">ضع رابطًا مباشرًا يبدأ بـ http:// أو https:// (لا يحتاج Firebase Storage).</p>
             </div>
             <div class="grid md:grid-cols-2 gap-3">
               <div>
@@ -371,7 +365,15 @@
       measurementId: "G-M3XSDHCW7F"
     };
 
-    const ADMIN_CODE = "7706";
+    const ADMIN_HASH = "f5a18ef7156bae97b9ad300668bc331796edd9dbb930689e81f4d43acef15f4d";
+
+    async function sha256Hex(value) {
+      const encoded = new TextEncoder().encode(String(value || ""));
+      const buffer = await crypto.subtle.digest("SHA-256", encoded);
+      return Array.from(new Uint8Array(buffer))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+    }
     const ADMIN_WHATSAPP = "966545610311";
 
     const BANNED_WORDS = [
@@ -637,7 +639,7 @@
       });
     });
 
-    adminToggleBtn.addEventListener("click", () => {
+    adminToggleBtn.addEventListener("click", async () => {
       if (isAdmin) {
         isAdmin = false;
         syncAdminPermissionsUI();
@@ -646,13 +648,20 @@
         return;
       }
       const code = prompt("أدخل رمز المشرف:");
-      if (code === ADMIN_CODE) {
-        isAdmin = true;
-        syncAdminPermissionsUI();
-        startPresence(adminGradeSelect.value);
-        subscribeToGrade(adminGradeSelect.value);
-      } else if (code !== null) {
-        alert("الرمز غير صحيح.");
+      if (code === null) return;
+      try {
+        const inputHash = await sha256Hex(code.trim());
+        if (inputHash === ADMIN_HASH) {
+          isAdmin = true;
+          syncAdminPermissionsUI();
+          startPresence(adminGradeSelect.value);
+          subscribeToGrade(adminGradeSelect.value);
+        } else {
+          alert("الرمز غير صحيح.");
+        }
+      } catch (err) {
+        console.error("Hash verification error:", err);
+        alert("تعذر التحقق من الرمز في هذا المتصفح.");
       }
     });
 
@@ -823,12 +832,9 @@
       const sorted = [...latestPostsDocs].sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
       postsList.innerHTML = sorted.map(post => {
         const status = getPostStatus(post, now);
-        const rawImageUrl = String(post.imageUrl || "");
-        const safeImageUrl = isSafeHttpUrl(rawImageUrl) ? rawImageUrl : "";
-        return `
+return `
           <article class="neo-box rounded-2xl overflow-hidden bg-white flex flex-col">
-            ${safeImageUrl
-              ? `<img src="${escapeHtml(safeImageUrl)}" alt="صورة المنشور المدرسي" class="w-full h-52 object-cover bg-[#FAF0DC]" loading="lazy" />`
+" alt="صورة المنشور المدرسي" class="w-full h-52 object-cover bg-[#FAF0DC]" loading="lazy" />`
               : `<div class="w-full h-52 bg-[#FAF0DC] flex items-center justify-center text-xs text-gray-500">رابط صورة غير صالح</div>`
             }
             <div class="p-4 flex-1 flex flex-col gap-3">
@@ -878,10 +884,8 @@
       if (!db) return alert("Firebase غير متصل.");
 
       const description = document.getElementById("postDescriptionInput").value.trim();
-      const imageUrl = document.getElementById("postImageUrlInput").value.trim();
       const startValue = document.getElementById("postStartInput").value;
-      if (!description || !imageUrl || !startValue) return alert("أكمل الوصف ورابط الصورة وتاريخ الانطلاق.");
-      if (!isSafeHttpUrl(imageUrl)) return alert("أدخل رابط صورة صحيحًا يبدأ بـ http:// أو https://.");
+      if (!description || !startValue) return alert("أكمل الوصف وتاريخ الانطلاق.");
 
       const startAt = new Date(startValue).getTime();
       const now = Date.now();
@@ -908,7 +912,6 @@
       try {
         await addDoc(collection(db, "posts"), {
           description,
-          imageUrl,
           author: currentUser.name || "المشرف",
           startAt,
           endAt,
