@@ -311,6 +311,24 @@
 
     const ADMIN_CODE = "7706";
     const ADMIN_WHATSAPP = "966545610311";
+    const BANNED_WORDS = [
+      "قحبة",
+      "كسمك",
+      "كس امك",
+      "شرموط",
+      "انيك",
+      "انيكك",
+      "طيز",
+      "طيزك",
+      "زرقه",
+      "افركه",
+      "دخله",
+      "زبي",
+      "مص",
+      "الحراش",
+      "خكري",
+      "سندولة"
+    ];
 
     const contactAdminBtn = document.getElementById("contactAdminBtn");
     contactAdminBtn.href = `https://wa.me/${ADMIN_WHATSAPP}?text=${encodeURIComponent("السلام عليكم، أحتاج مساعدة في مجتمع طلاب ابن حيان.")}`;
