@@ -380,7 +380,7 @@
     };
 
     // ضع UID حساب المشرف من Firebase Authentication هنا بعد إنشاء الحساب.
-    const ADMIN_UID = "PUT_ADMIN_UID_HERE";
+    const ADMIN_UID = "NoU55owvIbRRVn8YoX41RDDQL5D2";
     const ADMIN_WHATSAPP = "966545610311";
 
     const BANNED_WORDS = [
@@ -480,7 +480,7 @@
         }
 
         sessionId = user.uid;
-        isAdmin = ADMIN_UID !== "PUT_ADMIN_UID_HERE" && user.uid === ADMIN_UID;
+        isAdmin = user.uid === ADMIN_UID;
         syncAdminPermissionsUI();
         authReadyResolve(user);
         authReadyResolve = () => {};
@@ -703,7 +703,7 @@
 
       try {
         const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
-        if (ADMIN_UID === "PUT_ADMIN_UID_HERE" || credential.user.uid !== ADMIN_UID) {
+        if (credential.user.uid !== ADMIN_UID) {
           await signOut(auth);
           await signInAnonymously(auth);
           isAdmin = false;
