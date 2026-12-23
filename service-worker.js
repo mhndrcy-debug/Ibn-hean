@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ibn-hean-pwa-v1';
+const CACHE_NAME = 'ibn-hean-pwa-v2';
 const APP_SHELL = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -34,34 +34,22 @@ self.addEventListener('fetch', event => {
   }
 });
 
-// Receives Web Push payloads once a push sender/server is configured.
-self.addEventListener('push', event => {
-  let data = {};
-  try { data = event.data ? event.data.json() : {}; }
-  catch { data = { body: event.data ? event.data.text() : '' }; }
-  const title = data.title || 'مجتمع طلاب ابن حيان';
-  const options = {
-    body: data.body || 'لديك تحديث جديد في مجتمع ابن حيان.',
-    icon: './icons/icon-192.png',
-    badge: './icons/icon-192.png',
-    data: { url: data.url || './' },
-    dir: 'rtl',
-    lang: 'ar'
-  };
-  event.waitUntil(self.registration.showNotification(title, options));
-});
-
-self.addEventListener('notificationclick', event => {
-  event.notification.close();
-  const target = new URL(event.notification.data?.url || './', self.location.origin).href;
-  event.waitUntil((async () => {
-    const windows = await clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const client of windows) {
-      if (client.url.startsWith(self.location.origin) && 'focus' in client) {
-        await client.navigate(target);
-        return client.focus();
-      }
-    }
-    return clients.openWindow(target);
-  })());
+// Firebase handles notification payloads in the background.
+importScripts('https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js');
+importScripts('https://www.gstatic.com/firebasejs/10.12.5/firebase-messaging-compat.js');
+firebase.initializeApp({
+      apiKey: "AIzaSyBWWu9xvaSdTySdYcZwAepGk594Y2nB_jI",
+      authDomain: "ibn-hean.firebaseapp.com",
+      projectId: "ibn-hean",
+      storageBucket: "ibn-hean.firebasestorage.app",
+      messagingSenderId: "644052660238",
+      appId: "1:644052660238:web:8796350ebaeac4c9540c5f",
+      measurementId: "G-M3XSDHCW7F"
+    });
+const messaging = firebase.messaging();
+messaging.onBackgroundMessage(payload => {
+  if (payload.notification) return; // FCM already displays notification messages.
+  return self.registration.showNotification(payload.data?.title || 'مجتمع طلاب ابن حيان', {
+    body: payload.data?.body || 'لديك تحديث جديد', icon: './icons/icon-192.png', dir:'rtl', lang:'ar'
+  });
 });
