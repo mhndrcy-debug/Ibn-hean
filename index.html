@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>مجتمع طلاب ابن حيان</title>
-  <script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797742218977&amp;type=content-script&amp;dmn=chatgpt.com&amp;css=1&amp;js=1&amp;gcss=0&amp;rel=1&amp;rji=1"></script>
-<script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797742218977&amp;name=AdGuard%20Popup%20Blocker%20%28Beta%29&amp;name=AdGuard%20Assistant%20%28Beta%29&amp;name=AdGuard%20Extra%20%28Beta%29&amp;type=user-script"></script><script src="https://cdn.tailwindcss.com"></script>
+  <script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797743051050&amp;type=content-script&amp;dmn=chatgpt.com&amp;css=1&amp;js=1&amp;gcss=0&amp;rel=1&amp;rji=1"></script>
+<script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797743051050&amp;name=AdGuard%20Popup%20Blocker%20%28Beta%29&amp;name=AdGuard%20Assistant%20%28Beta%29&amp;name=AdGuard%20Extra%20%28Beta%29&amp;type=user-script"></script><script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
@@ -273,7 +273,7 @@
               <label for="postImageInput" class="block text-sm font-bold mb-1.5">صورة المنشور (اختياري)</label>
               <input id="postImageInput" type="file" accept="image/jpeg,image/png,image/webp"
                 class="w-full border-2 border-[#1A1A1A] rounded-xl px-3 py-2 text-sm bg-white focus:outline-none" />
-              <p class="text-[11px] text-gray-600 mt-1">اختر صورة JPG أو PNG أو WebP. سيتم تحسين حجمها تلقائيًا قبل النشر.</p>
+              <p class="text-[11px] text-gray-600 mt-1">اختر صورة JPG أو PNG أو WebP. سيتم ضغطها تلقائيًا لتناسب التخزين المجاني في Firestore.</p>
               <div id="postImagePreviewWrap" class="hidden mt-3 relative">
                 <img id="postImagePreview" alt="معاينة صورة المنشور" class="w-full max-h-64 object-cover rounded-xl border-2 border-[#1A1A1A]" />
                 <button type="button" id="removePostImageBtn" class="mt-2 text-xs font-bold text-red-600 hover:underline">إزالة الصورة</button>
@@ -793,7 +793,7 @@
       });
     }
 
-    // المنشورات المدرسية: نصوص فقط بدون صور.
+    // المنشورات المدرسية: حفظ الصور المضغوطة داخل Firestore دون الحاجة إلى Storage.
     const postsList = document.getElementById("postsList");
     const postExpiryMode = document.getElementById("postExpiryMode");
     const postEndDateWrap = document.getElementById("postEndDateWrap");
@@ -845,31 +845,34 @@
           const img = new Image();
           img.onerror = reject;
           img.onload = () => {
-            const maxSide = 1400;
-            const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-            const canvas = document.createElement("canvas");
-            canvas.width = Math.max(1, Math.round(img.width * scale));
-            canvas.height = Math.max(1, Math.round(img.height * scale));
-            const ctx = canvas.getContext("2d");
-            ctx.fillStyle = "#ffffff";
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            let width = img.width;
+            let height = img.height;
+            const maxSide = 1000;
+            const scale = Math.min(1, maxSide / Math.max(width, height));
+            width = Math.max(1, Math.round(width * scale));
+            height = Math.max(1, Math.round(height * scale));
 
-            let quality = 0.82;
-            let dataUrl = canvas.toDataURL("image/jpeg", quality);
-            while (dataUrl.length > 620000 && quality > 0.35) {
-              quality -= 0.08;
+            let dataUrl = "";
+            for (let attempt = 0; attempt < 7; attempt++) {
+              const canvas = document.createElement("canvas");
+              canvas.width = width;
+              canvas.height = height;
+              const ctx = canvas.getContext("2d");
+              ctx.fillStyle = "#ffffff";
+              ctx.fillRect(0, 0, width, height);
+              ctx.drawImage(img, 0, 0, width, height);
+
+              let quality = 0.68;
               dataUrl = canvas.toDataURL("image/jpeg", quality);
+              while (dataUrl.length > 300000 && quality > 0.32) {
+                quality -= 0.08;
+                dataUrl = canvas.toDataURL("image/jpeg", quality);
+              }
+              if (dataUrl.length <= 300000) break;
+              width = Math.max(1, Math.round(width * 0.78));
+              height = Math.max(1, Math.round(height * 0.78));
             }
-            if (dataUrl.length > 620000) {
-              const smaller = document.createElement("canvas");
-              const factor = 0.75;
-              smaller.width = Math.max(1, Math.round(canvas.width * factor));
-              smaller.height = Math.max(1, Math.round(canvas.height * factor));
-              smaller.getContext("2d").drawImage(canvas, 0, 0, smaller.width, smaller.height);
-              dataUrl = smaller.toDataURL("image/jpeg", 0.45);
-            }
-            if (dataUrl.length > 850000) return reject(new Error("Image remains too large"));
+            if (!dataUrl || dataUrl.length > 300000) return reject(new Error("Image remains too large after compression"));
             resolve(dataUrl);
           };
           img.src = reader.result;
@@ -912,9 +915,9 @@
         const status = getPostStatus(post, now);
         return `
           <article class="neo-box rounded-2xl overflow-hidden bg-white flex flex-col">
-            ${post.imageData ? `
+            ${(post.imageUrl || post.imageData) ? `
               <div class="bg-[#FAF0DC] overflow-hidden">
-                <img src="${post.imageData}" alt="صورة المنشور المدرسي" loading="lazy"
+                <img src="${post.imageUrl || post.imageData}" alt="صورة المنشور المدرسي" loading="lazy"
                   class="w-full max-h-72 object-cover" />
               </div>
             ` : ""}
@@ -962,7 +965,7 @@
     document.getElementById("postForm").addEventListener("submit", async event => {
       event.preventDefault();
       if (!isAdmin) return alert("إضافة المنشورات متاحة للمشرف فقط.");
-      if (!db) return alert("Firebase غير متصل.");
+      if (!db) return alert("Firebase غير متصل. تحقق من إعدادات الاتصال.");
 
       const description = document.getElementById("postDescriptionInput").value.trim();
       const imageData = selectedPostImageData;
@@ -1011,7 +1014,12 @@
         alert("تم نشر الإعلان المدرسي بنجاح.");
       } catch (error) {
         console.error("Publish post failed:", error);
-        alert("تعذر نشر المنشور. تأكد من قواعد Firestore.");
+        const code = error?.code || "unknown";
+        if (code.includes("permission-denied")) {
+          alert("تم رفض حفظ المنشور. نحتاج إلى السماح للمشرف بإضافة مستندات في مجموعة posts ضمن قواعد Firestore.");
+        } else {
+          alert(`تعذر نشر المنشور (${code}). إذا أرفقت صورة، جرّب صورة أصغر ثم تحقق من قواعد Firestore.`);
+        }
       } finally {
         submitButton.disabled = false;
         submitButton.textContent = "+ نشر الإعلان";
