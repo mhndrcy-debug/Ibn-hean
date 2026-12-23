@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>مجتمع طلاب ابن حيان</title>
-  <script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797743051050&amp;type=content-script&amp;dmn=chatgpt.com&amp;css=1&amp;js=1&amp;gcss=0&amp;rel=1&amp;rji=1"></script>
-<script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797743051050&amp;name=AdGuard%20Popup%20Blocker%20%28Beta%29&amp;name=AdGuard%20Assistant%20%28Beta%29&amp;name=AdGuard%20Extra%20%28Beta%29&amp;type=user-script"></script><script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797743051050&amp;type=content-script&amp;dmn=chatgpt.com&amp;css=1&amp;js=1&amp;gcss=0&amp;rel=1&amp;rji=1"></script>
+  <script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797744845881&amp;type=content-script&amp;dmn=chatgpt.com&amp;css=1&amp;js=1&amp;gcss=0&amp;rel=1&amp;rji=1"></script>
+<script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797744845881&amp;name=AdGuard%20Popup%20Blocker%20%28Beta%29&amp;name=AdGuard%20Assistant%20%28Beta%29&amp;name=AdGuard%20Extra%20%28Beta%29&amp;type=user-script"></script><script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797743051050&amp;type=content-script&amp;dmn=chatgpt.com&amp;css=1&amp;js=1&amp;gcss=0&amp;rel=1&amp;rji=1"></script>
 <script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797743051050&amp;name=AdGuard%20Popup%20Blocker%20%28Beta%29&amp;name=AdGuard%20Assistant%20%28Beta%29&amp;name=AdGuard%20Extra%20%28Beta%29&amp;type=user-script"></script><script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -366,7 +366,8 @@
       getFirestore, collection, addDoc, onSnapshot, query, where, deleteDoc, doc, setDoc, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
     import {
-      getAuth, onAuthStateChanged, signInAnonymously, signInWithEmailAndPassword, signOut
+      getAuth, onAuthStateChanged, signInAnonymously,
+      signInWithEmailAndPassword, signOut
     } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 
     const firebaseConfig = {
@@ -379,7 +380,7 @@
       measurementId: "G-M3XSDHCW7F"
     };
 
-    // ضع UID حساب المشرف من Firebase Authentication هنا بعد إنشاء الحساب.
+    // UID لحساب المشرف الذي تم إنشاؤه في Firebase Authentication.
     const ADMIN_UID = "NoU55owvIbRRVn8YoX41RDDQL5D2";
     const ADMIN_WHATSAPP = "966545610311";
 
@@ -432,9 +433,8 @@
 
     let db = null;
     let auth = null;
-    let authReadyResolve;
-    const authReady = new Promise(resolve => { authReadyResolve = resolve; });
-    let anonymousSignInStarted = false;
+    let authUser = null;
+    let sessionId = "pending-auth";
     let currentUser = { name: "", grade: "ثالث ثانوي" };
     let isAdmin = false;
     let libMode = "link";
@@ -448,8 +448,6 @@
     let heartbeatTimer = null;
     let chatCooldownTimer = null;
     let isChatCoolingDown = false;
-    let sessionId = "";
-
     const statusDot = document.getElementById("statusDot");
     const statusText = document.getElementById("statusText");
     const onlineCountText = document.getElementById("onlineCountText");
@@ -463,33 +461,27 @@
       const app = initializeApp(firebaseConfig);
       db = getFirestore(app);
       auth = getAuth(app);
-      onAuthStateChanged(auth, async (user) => {
-        if (!user) {
-          if (!anonymousSignInStarted) {
-            anonymousSignInStarted = true;
-            try {
-              await signInAnonymously(auth);
-            } catch (authError) {
-              console.error("Anonymous sign-in failed:", authError);
-              setStatus(false, "تعذر تسجيل دخول الطلاب");
-              authReadyResolve(null);
-              authReadyResolve = () => {};
-            }
-          }
-          return;
-        }
-
-        sessionId = user.uid;
-        isAdmin = user.uid === ADMIN_UID;
-        syncAdminPermissionsUI();
-        authReadyResolve(user);
-        authReadyResolve = () => {};
+      // انتظر استعادة جلسة Firebase؛ وإن لم توجد جلسة، أنشئ دخولًا مجهولًا للطالب.
+      await new Promise((resolve) => {
+        let unsubscribe = () => {};
+        unsubscribe = onAuthStateChanged(auth, (user) => {
+          unsubscribe();
+          resolve(user);
+        });
       });
+      if (!auth.currentUser) {
+        const credential = await signInAnonymously(auth);
+        authUser = credential.user;
+      } else {
+        authUser = auth.currentUser;
+      }
+      sessionId = authUser.uid;
       setStatus(true, "متصل بـ Firebase");
     } catch (e) {
       console.error(e);
-      setStatus(false, "خطأ في إعدادات Firebase");
+      setStatus(false, "خطأ في إعدادات Firebase أو تسجيل الدخول المجهول");
     }
+    isAdmin = !!authUser && authUser.uid === ADMIN_UID;
 
     const landingView = document.getElementById("landingView");
     const dashboardView = document.getElementById("dashboardView");
@@ -530,13 +522,8 @@
       adminToggleBtn.classList.add("hidden");
     });
 
-    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+    document.getElementById("loginForm").addEventListener("submit", (e) => {
       e.preventDefault();
-      const signedInUser = await authReady;
-      if (!signedInUser || !auth?.currentUser) {
-        alert("تعذر الاتصال بنظام تسجيل الدخول. حدّث الصفحة وحاول مرة أخرى.");
-        return;
-      }
       const name = nicknameInput.value.trim();
       if (!name) return;
       if (containsBannedWord(name)) {
@@ -679,45 +666,46 @@
     });
 
     adminToggleBtn.addEventListener("click", async () => {
-      if (!auth) return alert("خدمة تسجيل الدخول غير متاحة.");
-
-      if (isAdmin) {
-        try {
+      try {
+        if (isAdmin) {
           await signOut(auth);
-          await signInAnonymously(auth);
+          const credential = await signInAnonymously(auth);
+          authUser = credential.user;
+          sessionId = authUser.uid;
           isAdmin = false;
           syncAdminPermissionsUI();
           startPresence(currentUser.grade);
           subscribeToGrade(currentUser.grade);
-        } catch (error) {
-          console.error("Admin sign-out failed:", error);
-          alert("تعذر الخروج من وضع المشرف.");
-        }
-        return;
-      }
-
-      const email = prompt("أدخل البريد الإلكتروني لحساب المشرف:");
-      if (!email) return;
-      const password = prompt("أدخل كلمة مرور حساب المشرف:");
-      if (!password) return;
-
-      try {
-        const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
-        if (credential.user.uid !== ADMIN_UID) {
-          await signOut(auth);
-          await signInAnonymously(auth);
-          isAdmin = false;
-          syncAdminPermissionsUI();
-          alert("هذا الحساب غير مصرح له بوضع المشرف. تحقق من ADMIN_UID في الملف.");
           return;
         }
+
+        const email = prompt("أدخل البريد الإلكتروني لحساب المشرف:");
+        if (email === null || !email.trim()) return;
+        const password = prompt("أدخل كلمة مرور حساب المشرف:");
+        if (password === null || !password) return;
+
+        const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
+        authUser = credential.user;
+        sessionId = authUser.uid;
+        if (authUser.uid !== ADMIN_UID) {
+          await signOut(auth);
+          const studentCredential = await signInAnonymously(auth);
+          authUser = studentCredential.user;
+          sessionId = authUser.uid;
+          isAdmin = false;
+          syncAdminPermissionsUI();
+          alert("هذا الحساب غير مسجل كحساب المشرف المعتمد.");
+          return;
+        }
+
         isAdmin = true;
         syncAdminPermissionsUI();
         startPresence(adminGradeSelect.value);
         subscribeToGrade(adminGradeSelect.value);
-      } catch (error) {
-        console.error("Admin sign-in failed:", error);
-        alert("تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور، وأن تسجيل الدخول بالبريد مفعّل في Firebase.");
+        alert("تم تسجيل دخول المشرف بنجاح.");
+      } catch (err) {
+        console.error("Admin authentication failed:", err);
+        alert("تعذر تسجيل دخول المشرف. تحقق من البريد الإلكتروني وكلمة المرور ومن تفعيل Email/Password في Firebase.");
       }
     });
 
@@ -1064,7 +1052,7 @@
         if (code.includes("permission-denied")) {
           alert("تم رفض حفظ المنشور. نحتاج إلى السماح للمشرف بإضافة مستندات في مجموعة posts ضمن قواعد Firestore.");
         } else {
-          alert(`تعذر نشر المنشور (${code}). إذا أرفقت صورة، جرّب صورة أصغر ثم تحقق من قواعد Firestore.`);
+          alert(`تعذر نشر المنشور (${code}). تأكد أنك دخلت بحساب المشرف عبر البريد وكلمة المرور، وأن قواعد Firestore المنشورة تسمح للمشرف بالكتابة إلى posts. إذا استمرت المشكلة جرّب صورة أصغر.`);
         }
       } finally {
         submitButton.disabled = false;
