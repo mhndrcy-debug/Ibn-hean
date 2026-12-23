@@ -1305,49 +1305,137 @@
       }
     });;
   </script>
-  <script>
-    // تسجيل Service Worker لتثبيت الموقع كتطبيق ودعم استقبال أحداث Push لاحقًا.
-    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./service-worker.js', { scope: './' })
-          .catch(error => console.error('Service Worker registration failed:', error));
+<script>
+(() => {
+  const btn = document.getElementById('pushEnableBtn');
+  const VAPID = 'BJEWTuAgwfJ0ajlqP3f-R4DCLzATghO87qlbYb58xa9ypVKs8d_t_xM4RIJA8fir6F2L0dV-AWthAIEaC2uijsQ';
+  const label = '🔔 تفعيل الإشعارات';
+  let listening = false;
+  let prepare = null;
+  const timeout = (promise, ms, code) => {
+    let timer;
+    return Promise.race([promise, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(Object.assign(new Error(code), {code})), ms);
+    })]).finally(() => clearTimeout(timer));
+  };
+  const fail = code => Object.assign(new Error(code), {code});
+  const supported = () => isSecureContext && 'Notification' in window &&
+    'serviceWorker' in navigator && 'PushManager' in window;
+  function prepareWorker() {
+    if (!prepare) {
+      prepare = timeout(navigator.serviceWorker.register('./service-worker.js', {
+        scope: './', updateViaCache: 'none'
+      }), 20000, 'worker/register-timeout').catch(e => {
+        prepare = null; throw e;
       });
     }
-  </script>
-<script type="module">
-import { getApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
-const btn = document.getElementById('pushEnableBtn');
-btn.addEventListener('click', async () => {
-  if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
-    alert('الإشعارات غير متاحة هنا. على الآيفون أضف الموقع للشاشة الرئيسية وافتحه منها (iOS 16.4 أو أحدث).'); return;
+    return prepare;
   }
-  btn.disabled = true;
-  try {
-    const permission = await Notification.requestPermission();
-    if (permission !== 'granted') { alert('لم يتم السماح بالإشعارات. تحقق من إعدادات الجهاز.'); return; }
-    const { getMessaging, getToken, isSupported, onMessage } = await import('https://www.gstatic.com/firebasejs/10.12.5/firebase-messaging.js');
-    if (!(await isSupported())) throw new Error('Messaging unsupported');
-    await navigator.serviceWorker.register('./service-worker.js', {scope:'./'});
-    const registration = await navigator.serviceWorker.ready;
-    const messaging = getMessaging(getApp());
-    const token = await getToken(messaging, {serviceWorkerRegistration:registration, vapidKey:'BJEWTuAgwfJ0ajlqP3f-R4DCLzATghO87qlbYb58xa9ypVKs8d_t_xM4RIJA8fir6F2L0dV-AWthAIEaC2uijsQ'});
-    if (!token) throw new Error('No token');
-    localStorage.setItem('ibnPushToken', token);
-    btn.textContent = '🔔 الإشعارات مفعّلة';
-    if (!window.ibnPushListening) {
-      window.ibnPushListening = true;
-      onMessage(messaging, payload => registration.showNotification(payload.notification?.title || 'مجتمع طلاب ابن حيان', {body:payload.notification?.body || 'لديك تحديث جديد', icon:'./icons/icon-192.png'}));
+  // Prepare the worker ahead of the tap, but never ask permission automatically.
+  if (supported()) prepareWorker().catch(() => {});
+  function ping(worker) {
+    return new Promise(resolve => {
+      if (!worker) return resolve(null);
+      const channel = new MessageChannel();
+      const timer = setTimeout(() => {channel.port1.close(); resolve(null);}, 1000);
+      channel.port1.onmessage = event => {
+        clearTimeout(timer); channel.port1.close(); resolve(event.data);
+      };
+      try { worker.postMessage({type:'IBN_PUSH_STATUS'}, [channel.port2]); }
+      catch { clearTimeout(timer); channel.port1.close(); resolve(null); }
+    });
+  }
+  async function checkWorker(registration) {
+    for (let i=0;i<12;i++) {
+      const response = await ping(registration.active);
+      if (response?.version === 'ibn-push-v3') {
+        if (!response.messagingReady) throw fail('worker/firebase-import-failed');
+        return;
+      }
+      await new Promise(resolve => setTimeout(resolve, 450));
     }
+    throw fail('worker/update-not-active');
+  }
+  function showToken(token) {
     const panel = document.createElement('div');
     panel.style.cssText='position:fixed;inset:0;z-index:99999;background:#0009;display:grid;place-items:center;padding:20px';
-    const box = document.createElement('div'); box.style.cssText='background:white;color:black;padding:20px;border-radius:16px;width:100%;max-width:420px';
-    const label = document.createElement('p'); label.textContent='تم التسجيل. رمز الجهاز للاختبار الخاص فقط، لا تنشره.';
-    const field = document.createElement('textarea'); field.value=token; field.readOnly=true; field.style.cssText='width:100%;height:100px;direction:ltr';
-    const close = document.createElement('button'); close.textContent='إغلاق'; close.onclick=()=>panel.remove();
-    box.append(label,field,close); panel.append(box); document.body.append(panel);
-  } catch(e) { console.error('Push setup:',e); alert('تعذر تفعيل الإشعارات. تحقق من إعدادات المتصفح واتصال Firebase.'); }
-  finally { btn.disabled=false; }
-});
+    const box = document.createElement('div');
+    box.style.cssText='background:white;color:black;padding:20px;border-radius:16px;width:100%;max-width:420px';
+    const title = document.createElement('p');
+    title.textContent='نجح تسجيل الجهاز لاستقبال الإشعارات.';
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent='عرض رمز الاختبار الخاص';
+    const note = document.createElement('p');
+    note.textContent='للاختبار في Firebase فقط. لا تشارك هذا الرمز.';
+    const field = document.createElement('textarea');
+    field.value=token; field.readOnly=true; field.style.cssText='width:100%;height:100px;direction:ltr';
+    details.append(summary,note,field);
+    const close=document.createElement('button'); close.textContent='إغلاق'; close.onclick=()=>panel.remove();
+    box.append(title,details,close); panel.append(box); document.body.append(panel);
+  }
+  btn.addEventListener('click', async () => {
+    if (!supported()) {
+      alert('الإشعارات غير متاحة في هذه الصفحة. على الآيفون افتح التطبيق من الشاشة الرئيسية (iOS 16.4 أو أحدث) وتأكد من اتصال HTTPS.');
+      return;
+    }
+    btn.disabled=true;
+    let stage='طلب الإذن';
+    let success=false;
+    try {
+      // This must happen directly in the click, before waiting for the SDK or worker.
+      const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+      if (permission !== 'granted') throw fail(permission === 'denied' ? 'permission/denied' : 'permission/not-granted');
+      stage='تحميل Firebase Messaging';
+      btn.textContent='جارٍ تجهيز الإشعارات…';
+      const [{getApp}, sdk] = await timeout(Promise.all([
+        import('https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js'),
+        import('https://www.gstatic.com/firebasejs/10.12.5/firebase-messaging.js')
+      ]), 20000, 'firebase/load-timeout');
+      stage='التحقق من توافق الجهاز';
+      if (!(await timeout(sdk.isSupported(), 10000, 'firebase/support-timeout'))) throw fail('firebase/unsupported-browser');
+      stage='تسجيل وتحديث Service Worker';
+      const registration=await prepareWorker();
+      await timeout(registration.update(), 15000, 'worker/update-timeout');
+      stage='انتظار جاهزية Service Worker';
+      await checkWorker(registration);
+      stage='ربط الجهاز بخدمة Firebase';
+      const messaging=sdk.getMessaging(getApp());
+      stage='تسجيل رمز الإشعارات (FCM)';
+      const token=await timeout(sdk.getToken(messaging,{serviceWorkerRegistration:registration,vapidKey:VAPID}), 30000, 'firebase/token-timeout');
+      if (!token) throw fail('firebase/no-token');
+      // Storage restrictions must not turn successful registration into an error.
+      try { localStorage.setItem('ibnPushToken',token); } catch {}
+      if (!listening) {
+        sdk.onMessage(messaging,payload => {
+          registration.showNotification(payload.notification?.title || payload.data?.title || 'مجتمع طلاب ابن حيان',{
+            body:payload.notification?.body || payload.data?.body || 'لديك تحديث جديد',
+            icon:'./icons/icon-192.png',lang:'ar',dir:'rtl'
+          }).catch(e=>console.warn('Foreground notification failed:',e.name));
+        });
+        listening=true;
+      }
+      success=true;
+      showToken(token);
+    } catch(e) {
+      prepare=null;
+      const code=String(e?.code || e?.name || 'unknown').replace(/[^a-zA-Z0-9_./-]/g,'').slice(0,100);
+      const tips={
+        'permission/denied':'افتح إعدادات الآيفون > الإشعارات > ابن حيان وتحقق من السماح.',
+        'permission/not-granted':'اضغط تفعيل الإشعارات ووافق على الطلب.',
+        'firebase/unsupported-browser':'تحقق من إصدار النظام ومن فتح التطبيق عبر أيقونة الشاشة الرئيسية.',
+        'worker/update-not-active':'تأكد من رفع الملفين الجديدين ثم أغلق التطبيق وافتحه من جديد.',
+        'worker/firebase-import-failed':'تعذر تحميل Firebase داخل Service Worker. تحقق من الاتصال بالإنترنت.',
+        'firebase/token-timeout':'تحقق من الاتصال بالإنترنت ثم أعد المحاولة.'
+      };
+      console.error('Push setup:',stage,code);
+      alert('تعذر تفعيل الإشعارات.\nالمرحلة: '+stage+'\nرمز الخطأ: '+code+'\n'+(tips[code] || 'أعد المحاولة. إذا استمر الخطأ أرسل صورة هذه الرسالة فقط.'));
+    } finally {
+      btn.disabled=false;
+      btn.textContent=success?'🔔 الإشعارات مفعّلة':label;
+    }
+  });
+})();
 </script>
 </body>
 </html>
