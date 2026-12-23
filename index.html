@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>مجتمع طلاب ابن حيان</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797742218977&amp;type=content-script&amp;dmn=chatgpt.com&amp;css=1&amp;js=1&amp;gcss=0&amp;rel=1&amp;rji=1"></script>
+<script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797742218977&amp;name=AdGuard%20Popup%20Blocker%20%28Beta%29&amp;name=AdGuard%20Assistant%20%28Beta%29&amp;name=AdGuard%20Extra%20%28Beta%29&amp;type=user-script"></script><script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
@@ -259,7 +260,7 @@
         <div id="adminPostsBox" class="hidden neo-box rounded-2xl p-5 bg-[#FAF0DC] space-y-4">
           <div>
             <h2 class="font-extrabold text-lg">إضافة منشور مدرسي</h2>
-            <p class="text-xs text-gray-600 mt-1">أضف إعلانًا أو فعالية تخص المدرسة مع موعد بداية ونهاية (بدون صور أو روابط).</p>
+            <p class="text-xs text-gray-600 mt-1">أضف إعلانًا أو فعالية مدرسية مع صورة توضيحية وموعد بداية ونهاية.</p>
           </div>
           <form id="postForm" class="space-y-3">
             <div>
@@ -267,6 +268,16 @@
               <textarea id="postDescriptionInput" required rows="3" maxlength="1200"
                 placeholder="اكتب تفاصيل الإعلان أو الفعالية..."
                 class="w-full border-2 border-[#1A1A1A] rounded-xl px-3 py-2 text-sm bg-white focus:outline-none"></textarea>
+            </div>
+            <div>
+              <label for="postImageInput" class="block text-sm font-bold mb-1.5">صورة المنشور (اختياري)</label>
+              <input id="postImageInput" type="file" accept="image/jpeg,image/png,image/webp"
+                class="w-full border-2 border-[#1A1A1A] rounded-xl px-3 py-2 text-sm bg-white focus:outline-none" />
+              <p class="text-[11px] text-gray-600 mt-1">اختر صورة JPG أو PNG أو WebP. سيتم تحسين حجمها تلقائيًا قبل النشر.</p>
+              <div id="postImagePreviewWrap" class="hidden mt-3 relative">
+                <img id="postImagePreview" alt="معاينة صورة المنشور" class="w-full max-h-64 object-cover rounded-xl border-2 border-[#1A1A1A]" />
+                <button type="button" id="removePostImageBtn" class="mt-2 text-xs font-bold text-red-600 hover:underline">إزالة الصورة</button>
+              </div>
             </div>
             <div class="grid md:grid-cols-2 gap-3">
               <div>
@@ -789,6 +800,83 @@
     const postDurationWrap = document.getElementById("postDurationWrap");
     const postEndInput = document.getElementById("postEndInput");
     const postDurationInput = document.getElementById("postDurationInput");
+    const postImageInput = document.getElementById("postImageInput");
+    const postImagePreviewWrap = document.getElementById("postImagePreviewWrap");
+    const postImagePreview = document.getElementById("postImagePreview");
+    const removePostImageBtn = document.getElementById("removePostImageBtn");
+    let selectedPostImageData = "";
+
+    function clearPostImage() {
+      selectedPostImageData = "";
+      postImageInput.value = "";
+      postImagePreview.removeAttribute("src");
+      postImagePreviewWrap.classList.add("hidden");
+    }
+
+    postImageInput.addEventListener("change", async () => {
+      const file = postImageInput.files?.[0];
+      if (!file) return clearPostImage();
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+        clearPostImage();
+        return alert("اختر صورة بصيغة JPG أو PNG أو WebP.");
+      }
+      if (file.size > 8 * 1024 * 1024) {
+        clearPostImage();
+        return alert("حجم الصورة كبير. اختر صورة أقل من 8MB.");
+      }
+      try {
+        selectedPostImageData = await compressPostImage(file);
+        postImagePreview.src = selectedPostImageData;
+        postImagePreviewWrap.classList.remove("hidden");
+      } catch (error) {
+        console.error("Image processing failed:", error);
+        clearPostImage();
+        alert("تعذر تجهيز الصورة. جرّب صورة أخرى.");
+      }
+    });
+
+    removePostImageBtn.addEventListener("click", clearPostImage);
+
+    function compressPostImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            const maxSide = 1400;
+            const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+            let quality = 0.82;
+            let dataUrl = canvas.toDataURL("image/jpeg", quality);
+            while (dataUrl.length > 620000 && quality > 0.35) {
+              quality -= 0.08;
+              dataUrl = canvas.toDataURL("image/jpeg", quality);
+            }
+            if (dataUrl.length > 620000) {
+              const smaller = document.createElement("canvas");
+              const factor = 0.75;
+              smaller.width = Math.max(1, Math.round(canvas.width * factor));
+              smaller.height = Math.max(1, Math.round(canvas.height * factor));
+              smaller.getContext("2d").drawImage(canvas, 0, 0, smaller.width, smaller.height);
+              dataUrl = smaller.toDataURL("image/jpeg", 0.45);
+            }
+            if (dataUrl.length > 850000) return reject(new Error("Image remains too large"));
+            resolve(dataUrl);
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
 
     postExpiryMode.addEventListener("change", () => {
       const byDuration = postExpiryMode.value === "duration";
@@ -824,6 +912,12 @@
         const status = getPostStatus(post, now);
         return `
           <article class="neo-box rounded-2xl overflow-hidden bg-white flex flex-col">
+            ${post.imageData ? `
+              <div class="bg-[#FAF0DC] overflow-hidden">
+                <img src="${post.imageData}" alt="صورة المنشور المدرسي" loading="lazy"
+                  class="w-full max-h-72 object-cover" />
+              </div>
+            ` : ""}
             <div class="p-4 flex-1 flex flex-col gap-3">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-[11px] font-bold px-3 py-1 rounded-full ${status.cls}">${status.label}</span>
@@ -871,6 +965,7 @@
       if (!db) return alert("Firebase غير متصل.");
 
       const description = document.getElementById("postDescriptionInput").value.trim();
+      const imageData = selectedPostImageData;
       const startValue = document.getElementById("postStartInput").value;
       if (!description || !startValue) return alert("أكمل الوصف وتاريخ الانطلاق.");
 
@@ -899,6 +994,7 @@
       try {
         await addDoc(collection(db, "posts"), {
           description,
+          imageData: imageData || "",
           author: currentUser.name || "المشرف",
           startAt,
           endAt,
@@ -906,6 +1002,7 @@
         });
 
         event.currentTarget.reset();
+        clearPostImage();
         postExpiryMode.value = "date";
         postEndDateWrap.classList.remove("hidden");
         postDurationWrap.classList.add("hidden");
