@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>مجتمع طلاب ابن حيان</title>
-  <script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797744845881&amp;type=content-script&amp;dmn=chatgpt.com&amp;css=1&amp;js=1&amp;gcss=0&amp;rel=1&amp;rji=1"></script>
-<script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797744845881&amp;name=AdGuard%20Popup%20Blocker%20%28Beta%29&amp;name=AdGuard%20Assistant%20%28Beta%29&amp;name=AdGuard%20Extra%20%28Beta%29&amp;type=user-script"></script><script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797743051050&amp;type=content-script&amp;dmn=chatgpt.com&amp;css=1&amp;js=1&amp;gcss=0&amp;rel=1&amp;rji=1"></script>
+  <script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797747036317&amp;type=content-script&amp;dmn=chatgpt.com&amp;css=1&amp;js=1&amp;gcss=0&amp;rel=1&amp;rji=1"></script>
+<script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797747036317&amp;name=AdGuard%20Popup%20Blocker%20%28Beta%29&amp;name=AdGuard%20Assistant%20%28Beta%29&amp;name=AdGuard%20Extra%20%28Beta%29&amp;type=user-script"></script><script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797743051050&amp;type=content-script&amp;dmn=chatgpt.com&amp;css=1&amp;js=1&amp;gcss=0&amp;rel=1&amp;rji=1"></script>
 <script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797743051050&amp;name=AdGuard%20Popup%20Blocker%20%28Beta%29&amp;name=AdGuard%20Assistant%20%28Beta%29&amp;name=AdGuard%20Extra%20%28Beta%29&amp;type=user-script"></script><script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -211,9 +211,10 @@
               <p class="text-[11px] text-gray-600">للملفات الكبيرة استخدم «رابط Drive» أو رابط ملف من مجلد files في GitHub.</p>
             </div>
 
-            <button type="submit" class="md:col-span-2 bg-[#1F1F1F] hover:bg-black text-white font-bold px-5 py-2.5 rounded-xl text-sm neo-btn">
-              + إضافة للمكتبة
-            </button>
+            <div class="md:col-span-2 flex flex-wrap gap-2">
+              <button id="libSubmitBtn" type="submit" class="flex-1 bg-[#1F1F1F] hover:bg-black text-white font-bold px-5 py-2.5 rounded-xl text-sm neo-btn">+ إضافة للمكتبة</button>
+              <button id="cancelLibEditBtn" type="button" class="hidden bg-white text-[#1F1F1F] font-bold px-5 py-2.5 rounded-xl text-sm neo-btn">إلغاء التعديل</button>
+            </div>
           </form>
         </div>
 
@@ -288,9 +289,10 @@
                 </div>
               </div>
             </div>
-            <button type="submit" class="w-full bg-[#1F1F1F] hover:bg-black text-white font-bold px-5 py-2.5 rounded-xl text-sm neo-btn">
-              + نشر الإعلان
-            </button>
+            <div class="flex flex-wrap gap-2">
+              <button id="postSubmitBtn" type="submit" class="flex-1 bg-[#1F1F1F] hover:bg-black text-white font-bold px-5 py-2.5 rounded-xl text-sm neo-btn">+ نشر الإعلان</button>
+              <button id="cancelPostEditBtn" type="button" class="hidden bg-white text-[#1F1F1F] font-bold px-5 py-2.5 rounded-xl text-sm neo-btn">إلغاء التعديل</button>
+            </div>
           </form>
         </div>
         <div id="studentPostsNotice" class="neo-box rounded-2xl p-4 bg-[#FAF0DC] text-sm font-medium text-gray-700">
@@ -302,6 +304,12 @@
       </div>
     </section>
   </main>
+
+  <!-- عارض صور المنشورات -->
+  <div id="imageViewer" class="hidden fixed inset-0 z-[100] bg-black/90 p-4 flex items-center justify-center" role="dialog" aria-modal="true" aria-label="استعراض الصورة">
+    <button id="closeImageViewer" type="button" class="absolute top-4 left-4 bg-white text-black rounded-full w-10 h-10 text-2xl font-bold" aria-label="إغلاق">×</button>
+    <img id="imageViewerContent" alt="الصورة بحجمها الكامل" class="max-w-full max-h-[88vh] object-contain rounded-xl shadow-2xl" />
+  </div>
 
   <!-- الفوتر -->
   <footer class="bg-[#1F1F1F] text-white text-center py-3 text-xs md:text-sm border-t-2 border-black">
@@ -344,7 +352,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
     import {
-      getFirestore, collection, addDoc, onSnapshot, query, where, deleteDoc, doc, setDoc, serverTimestamp
+      getFirestore, collection, addDoc, onSnapshot, query, where, deleteDoc, doc, setDoc, updateDoc, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
     import {
       getAuth, onAuthStateChanged, signInAnonymously,
@@ -421,6 +429,8 @@
     let libMode = "link";
     let activeSectionFilter = "الكل";
     let latestLibsDocs = [];
+    let editingLibId = null;
+    let editingLibExistingUrl = "";
     let unsubChats = null;
     let unsubLibs = null;
     let unsubPosts = null;
@@ -626,6 +636,17 @@
       libPdfInput.value = "";
     });
 
+    function setLibraryMode(mode) {
+      libMode = mode;
+      const isPdf = mode === "pdf";
+      modePdfBtn.className = "px-3.5 py-1.5 rounded-xl text-xs font-bold neo-btn " + (isPdf ? "bg-[#1F1F1F] text-white" : "bg-white text-[#1F1F1F]");
+      modeLinkBtn.className = "px-3.5 py-1.5 rounded-xl text-xs font-bold neo-btn " + (!isPdf ? "bg-[#1F1F1F] text-white" : "bg-white text-[#1F1F1F]");
+      pdfFieldWrap.classList.toggle("hidden", !isPdf);
+      linkFieldWrap.classList.toggle("hidden", isPdf);
+      if (isPdf) libUrlInput.value = "";
+      else libPdfInput.value = "";
+    }
+
     modePdfBtn.addEventListener("click", () => {
       libMode = "pdf";
       modePdfBtn.className = "px-3.5 py-1.5 rounded-xl text-xs font-bold neo-btn bg-[#1F1F1F] text-white";
@@ -738,11 +759,33 @@
               <a ${linkAttrs} class="bg-[#1F1F1F] text-white text-xs font-bold px-4 py-2 rounded-xl neo-btn">
                 ${isDataPdf ? "تحميل PDF ↓" : "فتح الملف ↗"}
               </a>
-              ${isAdmin ? `<button data-del-lib="${item.id}" class="text-xs text-red-600 font-bold hover:underline">حذف</button>` : ""}
+              ${isAdmin ? `<div class="flex items-center gap-3"><button data-edit-lib="${item.id}" class="text-xs text-blue-700 font-bold hover:underline">تعديل</button><button data-del-lib="${item.id}" class="text-xs text-red-600 font-bold hover:underline">حذف</button></div>` : ""}
             </div>
           </div>
         `;
       }).join("");
+
+      libList.querySelectorAll("[data-edit-lib]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          if (!isAdmin) return;
+          const item = latestLibsDocs.find(x => x.id === btn.dataset.editLib);
+          if (!item) return;
+          editingLibId = item.id;
+          editingLibExistingUrl = item.url || "";
+          document.getElementById("libTitleInput").value = item.title || "";
+          document.getElementById("libSectionSelect").value = item.section || "عام";
+          if (typeof item.url === "string" && item.url.startsWith("data:application/pdf")) {
+            setLibraryMode("pdf");
+            libPdfInput.value = "";
+          } else {
+            setLibraryMode("link");
+            libUrlInput.value = item.url || "";
+          }
+          document.getElementById("libSubmitBtn").textContent = "حفظ التعديلات";
+          document.getElementById("cancelLibEditBtn").classList.remove("hidden");
+          document.getElementById("adminLibBox").scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      });
 
       libList.querySelectorAll("[data-del-lib]").forEach(btn => {
         btn.addEventListener("click", async () => {
@@ -820,6 +863,28 @@
     const postImagePreview = document.getElementById("postImagePreview");
     const removePostImageBtn = document.getElementById("removePostImageBtn");
     let selectedPostImageData = "";
+    let editingPostId = null;
+    let editingPostExistingImage = "";
+
+    function resetPostEditor() {
+      editingPostId = null;
+      editingPostExistingImage = "";
+      document.getElementById("postForm").reset();
+      clearPostImage();
+      postExpiryMode.value = "date";
+      postEndDateWrap.classList.remove("hidden");
+      postDurationWrap.classList.add("hidden");
+      postEndInput.required = true;
+      postDurationInput.required = false;
+      document.getElementById("postSubmitBtn").textContent = "+ نشر الإعلان";
+      document.getElementById("cancelPostEditBtn").classList.add("hidden");
+    }
+
+    function toDateTimeLocal(value) {
+      const d = new Date(value);
+      const pad = n => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
 
     function clearPostImage() {
       selectedPostImageData = "";
@@ -850,7 +915,24 @@
       }
     });
 
-    removePostImageBtn.addEventListener("click", clearPostImage);
+    removePostImageBtn.addEventListener("click", () => {
+      clearPostImage();
+      if (editingPostId) editingPostExistingImage = "";
+    });
+
+    document.getElementById("closeImageViewer").addEventListener("click", () => {
+      document.getElementById("imageViewer").classList.add("hidden");
+      document.getElementById("imageViewerContent").removeAttribute("src");
+    });
+    document.getElementById("imageViewer").addEventListener("click", e => {
+      if (e.target.id === "imageViewer") {
+        e.currentTarget.classList.add("hidden");
+        document.getElementById("imageViewerContent").removeAttribute("src");
+      }
+    });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") document.getElementById("imageViewer").classList.add("hidden");
+    });
 
     function compressPostImage(file) {
       return new Promise((resolve, reject) => {
@@ -932,8 +1014,8 @@
           <article class="neo-box rounded-2xl overflow-hidden bg-white flex flex-col">
             ${(post.imageUrl || post.imageData) ? `
               <div class="bg-[#FAF0DC] overflow-hidden">
-                <img src="${post.imageUrl || post.imageData}" alt="صورة المنشور المدرسي" loading="lazy"
-                  class="w-full max-h-72 object-cover" />
+                <img src="${post.imageUrl || post.imageData}" alt="صورة المنشور المدرسي" loading="lazy" data-view-image="${post.id}"
+                  title="اضغط لاستعراض الصورة" role="button" tabindex="0" class="w-full max-h-72 object-cover cursor-zoom-in hover:opacity-95 transition" />
               </div>
             ` : ""}
             <div class="p-4 flex-1 flex flex-col gap-3">
@@ -946,11 +1028,49 @@
                 <p><strong>تاريخ الانطلاق:</strong> ${formatPostDate(post.startAt)}</p>
                 <p><strong>تاريخ النهاية:</strong> ${formatPostDate(post.endAt)}</p>
               </div>
-              ${isAdmin ? `<button data-delete-post="${post.id}" class="self-start text-xs text-red-600 font-bold hover:underline">حذف المنشور</button>` : ""}
+              ${isAdmin ? `<div class="flex items-center gap-4"><button data-edit-post="${post.id}" class="self-start text-xs text-blue-700 font-bold hover:underline">تعديل المنشور</button><button data-delete-post="${post.id}" class="self-start text-xs text-red-600 font-bold hover:underline">حذف المنشور</button></div>` : ""}
             </div>
           </article>
         `;
       }).join("");
+
+      postsList.querySelectorAll("[data-edit-post]").forEach(button => {
+        button.addEventListener("click", () => {
+          if (!isAdmin) return;
+          const post = latestPostsDocs.find(x => x.id === button.dataset.editPost);
+          if (!post) return;
+          editingPostId = post.id;
+          editingPostExistingImage = post.imageUrl || post.imageData || "";
+          document.getElementById("postDescriptionInput").value = post.description || "";
+          document.getElementById("postStartInput").value = toDateTimeLocal(post.startAt);
+          postExpiryMode.value = "date";
+          postEndDateWrap.classList.remove("hidden");
+          postDurationWrap.classList.add("hidden");
+          postEndInput.required = true;
+          postDurationInput.required = false;
+          postEndInput.value = toDateTimeLocal(post.endAt);
+          clearPostImage();
+          if (editingPostExistingImage) {
+            postImagePreview.src = editingPostExistingImage;
+            postImagePreviewWrap.classList.remove("hidden");
+          }
+          document.getElementById("postSubmitBtn").textContent = "حفظ تعديلات المنشور";
+          document.getElementById("cancelPostEditBtn").classList.remove("hidden");
+          document.getElementById("adminPostsBox").scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      });
+
+      postsList.querySelectorAll("[data-view-image]").forEach(img => {
+        const openViewer = () => {
+          const post = latestPostsDocs.find(x => x.id === img.dataset.viewImage);
+          const src = post?.imageUrl || post?.imageData;
+          if (!src) return;
+          document.getElementById("imageViewerContent").src = src;
+          document.getElementById("imageViewer").classList.remove("hidden");
+        };
+        img.addEventListener("click", openViewer);
+        img.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openViewer(); } });
+      });
 
       postsList.querySelectorAll("[data-delete-post]").forEach(button => {
         button.addEventListener("click", async () => {
@@ -983,7 +1103,7 @@
       if (!db) return alert("Firebase غير متصل. تحقق من إعدادات الاتصال.");
 
       const description = document.getElementById("postDescriptionInput").value.trim();
-      const imageData = selectedPostImageData;
+      const imageData = selectedPostImageData || (editingPostId ? editingPostExistingImage : "");
       const startValue = document.getElementById("postStartInput").value;
       if (!description || !startValue) return alert("أكمل الوصف وتاريخ الانطلاق.");
 
@@ -1007,26 +1127,28 @@
 
       const submitButton = event.currentTarget.querySelector('button[type="submit"]');
       submitButton.disabled = true;
-      submitButton.textContent = "جارٍ نشر المنشور...";
+      const wasEditing = !!editingPostId;
+      submitButton.textContent = wasEditing ? "جارٍ حفظ التعديلات..." : "جارٍ نشر المنشور...";
 
       try {
-        await addDoc(collection(db, "posts"), {
+        const postData = {
           description,
           imageData: imageData || "",
-          author: currentUser.name || "المشرف",
           startAt,
-          endAt,
-          createdAt: serverTimestamp()
-        });
+          endAt
+        };
+        if (wasEditing) {
+          await updateDoc(doc(db, "posts", editingPostId), postData);
+        } else {
+          await addDoc(collection(db, "posts"), {
+            ...postData,
+            author: currentUser.name || "المشرف",
+            createdAt: serverTimestamp()
+          });
+        }
 
-        event.currentTarget.reset();
-        clearPostImage();
-        postExpiryMode.value = "date";
-        postEndDateWrap.classList.remove("hidden");
-        postDurationWrap.classList.add("hidden");
-        postEndInput.required = true;
-        postDurationInput.required = false;
-        alert("تم نشر الإعلان المدرسي بنجاح.");
+        resetPostEditor();
+        alert(wasEditing ? "تم حفظ تعديلات المنشور بنجاح." : "تم نشر الإعلان المدرسي بنجاح.");
       } catch (error) {
         console.error("Publish post failed:", error);
         const code = error?.code || "unknown";
@@ -1037,9 +1159,11 @@
         }
       } finally {
         submitButton.disabled = false;
-        submitButton.textContent = "+ نشر الإعلان";
+        if (!editingPostId) submitButton.textContent = "+ نشر الإعلان";
       }
     });
+
+    document.getElementById("cancelPostEditBtn").addEventListener("click", resetPostEditor);
 
     function startChatCooldown(seconds = 3) {
       const sendBtn = document.getElementById("sendBtn");
@@ -1108,6 +1232,18 @@
       });
     }
 
+    document.getElementById("cancelLibEditBtn").addEventListener("click", resetLibraryEditor);
+
+    function resetLibraryEditor() {
+      editingLibId = null;
+      editingLibExistingUrl = "";
+      document.getElementById("libForm").reset();
+      libPdfInput.value = "";
+      document.getElementById("libSubmitBtn").textContent = "+ إضافة للمكتبة";
+      document.getElementById("cancelLibEditBtn").classList.add("hidden");
+      setLibraryMode("link");
+    }
+
     document.getElementById("libForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!isAdmin) return alert("إضافة الملفات متاحة للمشرف فقط.");
@@ -1116,37 +1252,50 @@
       const title = document.getElementById("libTitleInput").value.trim();
       const section = document.getElementById("libSectionSelect").value;
       const targetGrade = adminGradeSelect.value || currentUser.grade;
+      if (!title) return alert("اكتب عنوان الملف.");
 
       let finalUrl = "";
       if (libMode === "pdf") {
         const file = libPdfInput.files?.[0];
-        if (!file) return alert("اختر ملف PDF أولاً.");
-        if (file.size > 700 * 1024) {
-          return alert("حجم ملف PDF أكبر من 700KB. ارفعه في مجلد files داخل GitHub وضع رابطه.");
+        if (file) {
+          if (file.size > 700 * 1024) return alert("حجم ملف PDF أكبر من 700KB. ارفعه في مجلد files داخل GitHub وضع رابطه.");
+          finalUrl = await readFileAsDataUrl(file);
+        } else if (editingLibId && editingLibExistingUrl.startsWith("data:application/pdf")) {
+          finalUrl = editingLibExistingUrl;
+        } else {
+          return alert("اختر ملف PDF أولاً.");
         }
-        finalUrl = await readFileAsDataUrl(file);
       } else {
         finalUrl = libUrlInput.value.trim();
+        if (!finalUrl && editingLibId) finalUrl = editingLibExistingUrl;
         if (!finalUrl) return alert("أدخل رابط الملف.");
       }
 
+      const wasEditing = !!editingLibId;
+      const submitBtn = document.getElementById("libSubmitBtn");
+      submitBtn.disabled = true;
+      submitBtn.textContent = wasEditing ? "جارٍ حفظ التعديلات..." : "جارٍ الإضافة...";
       try {
-        await addDoc(collection(db, "libraries"), {
-          title,
-          section,
-          url: finalUrl,
-          author: currentUser.name || "المشرف",
-          grade: targetGrade,
-          createdAt: serverTimestamp()
-        });
-        document.getElementById("libTitleInput").value = "";
-        libUrlInput.value = "";
-        libPdfInput.value = "";
+        const libData = { title, section, url: finalUrl, grade: targetGrade };
+        if (wasEditing) {
+          await updateDoc(doc(db, "libraries", editingLibId), libData);
+        } else {
+          await addDoc(collection(db, "libraries"), {
+            ...libData,
+            author: currentUser.name || "المشرف",
+            createdAt: serverTimestamp()
+          });
+        }
+        resetLibraryEditor();
+        alert(wasEditing ? "تم تحديث الملف في المكتبة." : "تمت إضافة الملف للمكتبة.");
       } catch (err) {
         console.error(err);
-        alert("فشلت الإضافة: قد يكون حجم الملف كبيرًا أو صلاحيات Firestore غير مفعلة.");
+        alert("فشلت العملية: تحقق من صلاحيات تحديث/إضافة الملفات في Firestore Rules.");
+      } finally {
+        submitBtn.disabled = false;
+        if (!editingLibId) submitBtn.textContent = "+ إضافة للمكتبة";
       }
-    });
+    });;
   </script>
 </body>
 </html>
