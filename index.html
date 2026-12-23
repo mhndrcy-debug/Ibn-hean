@@ -555,6 +555,17 @@
       renderPosts();
     }
 
+    // Register only the current authenticated device; no public token listing.
+    window.ibnSavePushDevice = async token => {
+      if (!db || !auth?.currentUser || !currentUser.name) throw new Error('device/auth-required');
+      await setDoc(doc(db, "pushDevices", auth.currentUser.uid), {
+        token, grade: currentUser.grade, pending: true, updatedAt: serverTimestamp()
+      });
+    };
+    window.ibnRemovePushDevice = async () => {
+      if (db && auth?.currentUser) await deleteDoc(doc(db, "pushDevices", auth.currentUser.uid));
+    };
+
     function enterDashboard() {
       landingView.classList.add("hidden");
       dashboardView.classList.remove("hidden");
@@ -571,6 +582,7 @@
       startPresence(currentUser.grade);
       subscribeToGrade(currentUser.grade);
       subscribeToPosts();
+      window.ibnRefreshPushRegistration?.();
     }
 
     async function sendHeartbeat(grade) {
@@ -804,37 +816,6 @@
       });
     }
 
-    // Reuse the existing listeners; no new database queries for notifications.
-    // Ignore initial history, cache-only snapshots, edits and our own local writes.
-    function createNotificationObserver(kind) {
-      let initialServer = false;
-      let previousIds = new Set();
-      const pendingIds = new Set();
-      return snapshot => {
-        for (const item of snapshot.docs) {
-          if (item.metadata.hasPendingWrites) pendingIds.add(item.id);
-        }
-        if (snapshot.metadata.fromCache) return;
-        const ids = new Set(snapshot.docs.map(item => item.id));
-        if (initialServer) {
-          let count = 0;
-          for (const item of snapshot.docs) {
-            if (previousIds.has(item.id) || pendingIds.has(item.id) || item.metadata.hasPendingWrites) continue;
-            const data = item.data();
-            const created = data.createdAt?.toMillis?.();
-            if (!Number.isFinite(created) || Math.abs(Date.now() - created) > 120000) continue;
-            count++;
-          }
-          if (count && !dashboardView.classList.contains('hidden')) window.ibnLocalNotify?.(kind, count);
-        }
-        previousIds = ids;
-        initialServer = true;
-        for (const id of pendingIds) {
-          if (!snapshot.docs.some(item => item.id === id && item.metadata.hasPendingWrites)) pendingIds.delete(id);
-        }
-      };
-    }
-
     function subscribeToGrade(grade) {
       if (!db) return;
       if (unsubChats) unsubChats();
@@ -843,9 +824,7 @@
       document.getElementById("chatRoomTitle").textContent = "شات " + grade;
 
       const chatsQ = query(collection(db, "chats"), where("grade", "==", grade));
-      const observeChats = createNotificationObserver('chat');
-      unsubChats = onSnapshot(chatsQ, {includeMetadataChanges: true}, (snap) => {
-        observeChats(snap);
+      unsubChats = onSnapshot(chatsQ, (snap) => {
         const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         docs.sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
         document.getElementById("msgCountBadge").textContent = docs.length + " رسالة";
@@ -885,9 +864,7 @@
       });
 
       const libsQ = query(collection(db, "libraries"), where("grade", "==", grade));
-      const observeLibraries = createNotificationObserver('library');
-      unsubLibs = onSnapshot(libsQ, {includeMetadataChanges: true}, (snap) => {
-        observeLibraries(snap);
+      unsubLibs = onSnapshot(libsQ, (snap) => {
         latestLibsDocs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         latestLibsDocs.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
         renderLibraries();
@@ -1131,9 +1108,7 @@
 
     function subscribeToPosts() {
       if (!db || unsubPosts) return;
-      const observePosts = createNotificationObserver('posts');
-      unsubPosts = onSnapshot(collection(db, "posts"), {includeMetadataChanges: true}, snapshot => {
-        observePosts(snapshot);
+      unsubPosts = onSnapshot(collection(db, "posts"), snapshot => {
         latestPostsDocs = snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
         renderPosts();
       }, error => {
@@ -1369,61 +1344,6 @@
   }
   // Prepare the worker ahead of the tap, but never ask permission automatically.
   if (supported()) prepareWorker().catch(() => {});
-  // Local notifications on the free plan work only while this page can execute.
-  // Existing push consent counts as an opt-in; system permission is always checked.
-  let localEnabled = false;
-  try { localEnabled = !!localStorage.getItem('ibnPushToken'); } catch {}
-  const localAllowed = () => localEnabled && supported() && Notification.permission === 'granted';
-  if (localAllowed()) btn.textContent = '🔔 الإشعارات مفعّلة';
-  const labels = {
-    chat: ['رسالة جديدة', 'لديك رسالة جديدة في الدردشة', 'لديك رسائل جديدة في الدردشة'],
-    posts: ['منشورات المدرسة', 'تم نشر إعلان مدرسي جديد', 'تم نشر إعلانات مدرسية جديدة'],
-    library: ['مكتبة المواد', 'تمت إضافة ملف جديد للمكتبة', 'تمت إضافة ملفات جديدة للمكتبة']
-  };
-  function toast(title, body) {
-    const el = document.createElement('div');
-    el.setAttribute('role', 'status');
-    el.style.cssText='position:fixed;top:72px;left:16px;right:16px;max-width:350px;margin:auto;z-index:99998;background:#1f1f1f;color:white;border:2px solid white;border-radius:14px;padding:12px;box-shadow:0 4px 14px #0004;direction:rtl;pointer-events:none';
-    const heading=document.createElement('strong');
-    heading.textContent=title;
-    const line=document.createElement('div');
-    line.textContent=body;
-    line.style.fontSize='13px';
-    el.append(heading,line); document.body.append(el);
-    setTimeout(()=>el.remove(), 4500);
-  }
-  async function displayLocal(title, body, tag) {
-    if (!localAllowed()) return false;
-    if (!document.hidden) toast(title,body);
-    try {
-      const registration = await prepareWorker();
-      await timeout(navigator.serviceWorker.ready, 5000, 'worker/ready-timeout');
-      if (!localAllowed()) return false;
-      await registration.showNotification(title,{
-        body, icon:new URL('./icons/icon-192.png',location.href).href,
-        dir:'rtl',lang:'ar',tag,renotify:true
-      });
-      return true;
-    } catch(e) {
-      console.warn('Local notification failed:', e.name);
-      return false;
-    }
-  }
-  // Combine bursts into a single notification per section every few seconds.
-  const queues = new Map();
-  window.ibnLocalNotify = (kind,count) => {
-    if (!localAllowed() || !labels[kind]) return;
-    const existing = queues.get(kind);
-    if (existing) { existing.count += count; return; }
-    const queued = {count}; queues.set(kind,queued);
-    setTimeout(() => {
-      queues.delete(kind);
-      if (!localAllowed() || document.getElementById('dashboardView').classList.contains('hidden')) return;
-      const [title,single,multiple] = labels[kind];
-      displayLocal(title, queued.count===1 ? single : multiple, 'ibn-local-'+kind);
-    }, 2500);
-  };
-
   function ping(worker) {
     return new Promise(resolve => {
       if (!worker) return resolve(null);
@@ -1439,7 +1359,7 @@
   async function checkWorker(registration) {
     for (let i=0;i<12;i++) {
       const response = await ping(registration.active);
-      if (response?.version === 'ibn-push-v4') {
+      if (response?.version === 'ibn-push-v6') {
         if (!response.pushReady) throw fail('worker/push-unavailable');
         return;
       }
@@ -1447,13 +1367,40 @@
     }
     throw fail('worker/update-not-active');
   }
+  function savedToken() { try { return localStorage.getItem('ibnPushToken'); } catch { return null; } }
+  function storeToken(token) { try { localStorage.setItem('ibnPushToken',token); } catch {} }
+  async function getMessagingContext() {
+    const [{getApp},sdk]=await timeout(Promise.all([
+      import('https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js'),
+      import('https://www.gstatic.com/firebasejs/10.12.5/firebase-messaging.js')
+    ]),20000,'firebase/load-timeout');
+    if (!(await sdk.isSupported())) throw fail('firebase/unsupported-browser');
+    const registration=await prepareWorker();
+    await timeout(registration.update(),15000,'worker/update-timeout');
+    await checkWorker(registration);
+    return {sdk,registration,messaging:sdk.getMessaging(getApp())};
+  }
+  let refreshing=false;
+  window.ibnRefreshPushRegistration=async()=>{
+    if (refreshing || !supported() || Notification.permission !== 'granted' || !savedToken()) return;
+    refreshing=true;
+    try {
+      const {sdk,registration,messaging}=await getMessagingContext();
+      const token=await timeout(sdk.getToken(messaging,{serviceWorkerRegistration:registration,vapidKey:VAPID}),30000,'firebase/token-timeout');
+      if (!token) throw fail('firebase/no-token');
+      await window.ibnSavePushDevice(token);
+      storeToken(token);
+      btn.textContent='🔔 الإشعارات مفعّلة';
+    } catch(e) { console.warn('Device registration failed:', e.code || e.name); }
+    finally { refreshing=false; }
+  };
   function showToken(token) {
     const panel = document.createElement('div');
     panel.style.cssText='position:fixed;inset:0;z-index:99999;background:#0009;display:grid;place-items:center;padding:20px';
     const box = document.createElement('div');
     box.style.cssText='background:white;color:black;padding:20px;border-radius:16px;width:100%;max-width:420px';
     const title = document.createElement('p');
-    title.textContent='الإشعارات مفعّلة عند بقاء الموقع نشطًا.';
+    title.textContent='تم حفظ جهازك. قد يستغرق ربط الإشعارات عدة دقائق.';
     const details = document.createElement('details');
     const summary = document.createElement('summary');
     summary.textContent='عرض رمز الاختبار الخاص';
@@ -1463,15 +1410,24 @@
     field.value=token; field.readOnly=true; field.style.cssText='width:100%;height:100px;direction:ltr';
     details.append(summary,note,field);
     const close=document.createElement('button'); close.textContent='إغلاق'; close.onclick=()=>panel.remove();
-    const test=document.createElement('button');
-    test.textContent='🔔 تجربة إشعار وصوت';
-    test.style.cssText='display:block;background:#1f1f1f;color:white;border-radius:9px;padding:8px 12px;margin:12px 0';
-    test.onclick=async()=>{
-      panel.remove();
-      const shown=await displayLocal('مجتمع طلاب ابن حيان','هذا إشعار تجريبي من الموقع','ibn-local-test');
-      if (!shown) alert('تعذر عرض إشعار النظام. تحقق من إعدادات الإشعارات.');
+    const disable=document.createElement('button');
+    disable.textContent='إيقاف الإشعارات على هذا الجهاز';
+    disable.style.cssText='display:block;margin:12px 0;color:#a11;text-decoration:underline';
+    disable.onclick=async()=>{
+      disable.disabled=true;
+      try {
+        const {sdk,messaging}=await getMessagingContext();
+        await sdk.deleteToken(messaging);
+        try { localStorage.removeItem('ibnPushToken'); } catch {}
+        await window.ibnRemovePushDevice().catch(()=>{});
+        btn.textContent=label; panel.remove();
+        alert('تم إيقاف الإشعارات على هذا الجهاز.');
+      } catch(e) {
+        alert('تعذر إيقاف التسجيل. يمكنك إيقاف إذن الإشعارات من إعدادات الجهاز.');
+        disable.disabled=false;
+      }
     };
-    box.append(title,test,details,close); panel.append(box); document.body.append(panel);
+    box.append(title,details,disable,close); panel.append(box); document.body.append(panel);
   }
   btn.addEventListener('click', async () => {
     if (!supported()) {
@@ -1503,9 +1459,9 @@
       stage='تسجيل رمز الإشعارات (FCM)';
       const token=await timeout(sdk.getToken(messaging,{serviceWorkerRegistration:registration,vapidKey:VAPID}), 30000, 'firebase/token-timeout');
       if (!token) throw fail('firebase/no-token');
-      // Storage restrictions must not turn successful registration into an error.
-      try { localStorage.setItem('ibnPushToken',token); } catch {}
-      localEnabled=true;
+      stage='حفظ تسجيل الجهاز في Firestore';
+      await window.ibnSavePushDevice(token);
+      storeToken(token);
       success=true;
       showToken(token);
     } catch(e) {
@@ -1517,13 +1473,14 @@
         'firebase/unsupported-browser':'تحقق من إصدار النظام ومن فتح التطبيق عبر أيقونة الشاشة الرئيسية.',
         'worker/update-not-active':'تأكد من رفع الملفين الجديدين ثم أغلق التطبيق وافتحه من جديد.',
         'worker/push-unavailable':'المتصفح لا يدعم عرض إشعارات النظام من Service Worker.',
-        'firebase/token-timeout':'تحقق من الاتصال بالإنترنت ثم أعد المحاولة.'
+        'firebase/token-timeout':'تحقق من الاتصال بالإنترنت ثم أعد المحاولة.',
+        'permission-denied':'تأكد من نشر قواعد Firestore الجديدة الخاصة بتسجيل الأجهزة.'
       };
       console.error('Push setup:',stage,code);
       alert('تعذر تفعيل الإشعارات.\nالمرحلة: '+stage+'\nرمز الخطأ: '+code+'\n'+(tips[code] || 'أعد المحاولة. إذا استمر الخطأ أرسل صورة هذه الرسالة فقط.'));
     } finally {
       btn.disabled=false;
-      btn.textContent=(success || localAllowed())?'🔔 الإشعارات مفعّلة':label;
+      btn.textContent=success?'🔔 الإشعارات مفعّلة':label;
     }
   });
 })();

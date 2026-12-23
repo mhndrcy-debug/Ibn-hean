@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ibn-hean-pwa-v4';
+const CACHE_NAME = 'ibn-hean-pwa-v6';
 const BASE = self.registration.scope;
 const HOME = new URL('index.html', BASE).href;
 const SHELL = ['index.html','manifest.json','icons/icon-192.png','icons/icon-512.png'];
@@ -15,7 +15,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(key => /^ibn-hean-pwa-v[123]$/.test(key)).map(key => caches.delete(key)));
+    await Promise.all(keys.filter(key => /^ibn-hean-pwa-v[12345]$/.test(key)).map(key => caches.delete(key)));
     await self.clients.claim();
   })());
 });
@@ -37,7 +37,7 @@ self.addEventListener('fetch', event => {
 });
 self.addEventListener('message', event => {
   if (event.data?.type === 'IBN_PUSH_STATUS') {
-    event.ports[0]?.postMessage({version:'ibn-push-v4',pushReady});
+    event.ports[0]?.postMessage({version:'ibn-push-v6',pushReady});
   }
 });
 
