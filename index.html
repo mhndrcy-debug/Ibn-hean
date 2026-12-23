@@ -1310,7 +1310,6 @@
   const btn = document.getElementById('pushEnableBtn');
   const VAPID = 'BJEWTuAgwfJ0ajlqP3f-R4DCLzATghO87qlbYb58xa9ypVKs8d_t_xM4RIJA8fir6F2L0dV-AWthAIEaC2uijsQ';
   const label = '🔔 تفعيل الإشعارات';
-  let listening = false;
   let prepare = null;
   const timeout = (promise, ms, code) => {
     let timer;
@@ -1348,8 +1347,8 @@
   async function checkWorker(registration) {
     for (let i=0;i<12;i++) {
       const response = await ping(registration.active);
-      if (response?.version === 'ibn-push-v3') {
-        if (!response.messagingReady) throw fail('worker/firebase-import-failed');
+      if (response?.version === 'ibn-push-v4') {
+        if (!response.pushReady) throw fail('worker/push-unavailable');
         return;
       }
       await new Promise(resolve => setTimeout(resolve, 450));
@@ -1406,26 +1405,17 @@
       if (!token) throw fail('firebase/no-token');
       // Storage restrictions must not turn successful registration into an error.
       try { localStorage.setItem('ibnPushToken',token); } catch {}
-      if (!listening) {
-        sdk.onMessage(messaging,payload => {
-          registration.showNotification(payload.notification?.title || payload.data?.title || 'مجتمع طلاب ابن حيان',{
-            body:payload.notification?.body || payload.data?.body || 'لديك تحديث جديد',
-            icon:'./icons/icon-192.png',lang:'ar',dir:'rtl'
-          }).catch(e=>console.warn('Foreground notification failed:',e.name));
-        });
-        listening=true;
-      }
       success=true;
       showToken(token);
     } catch(e) {
       prepare=null;
       const code=String(e?.code || e?.name || 'unknown').replace(/[^a-zA-Z0-9_./-]/g,'').slice(0,100);
       const tips={
-        'permission/denied':'افتح إعدادات الآيفون > الإشعارات > ابن حيان وتحقق من السماح.',
+        'permission/denied':'اسمح بإشعارات الموقع من إعدادات المتصفح، أو من إعدادات إشعارات التطبيق على الآيفون.',
         'permission/not-granted':'اضغط تفعيل الإشعارات ووافق على الطلب.',
         'firebase/unsupported-browser':'تحقق من إصدار النظام ومن فتح التطبيق عبر أيقونة الشاشة الرئيسية.',
         'worker/update-not-active':'تأكد من رفع الملفين الجديدين ثم أغلق التطبيق وافتحه من جديد.',
-        'worker/firebase-import-failed':'تعذر تحميل Firebase داخل Service Worker. تحقق من الاتصال بالإنترنت.',
+        'worker/push-unavailable':'المتصفح لا يدعم عرض إشعارات النظام من Service Worker.',
         'firebase/token-timeout':'تحقق من الاتصال بالإنترنت ثم أعد المحاولة.'
       };
       console.error('Push setup:',stage,code);
