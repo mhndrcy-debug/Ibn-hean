@@ -3,9 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1F1F1F" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="مجتمع ابن حيان" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <title>مجتمع طلاب ابن حيان</title>
-  <script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797747036317&amp;type=content-script&amp;dmn=chatgpt.com&amp;css=1&amp;js=1&amp;gcss=0&amp;rel=1&amp;rji=1"></script>
-<script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797747036317&amp;name=AdGuard%20Popup%20Blocker%20%28Beta%29&amp;name=AdGuard%20Assistant%20%28Beta%29&amp;name=AdGuard%20Extra%20%28Beta%29&amp;type=user-script"></script><script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797743051050&amp;type=content-script&amp;dmn=chatgpt.com&amp;css=1&amp;js=1&amp;gcss=0&amp;rel=1&amp;rji=1"></script>
+  <script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797743051050&amp;type=content-script&amp;dmn=chatgpt.com&amp;css=1&amp;js=1&amp;gcss=0&amp;rel=1&amp;rji=1"></script>
 <script type="text/javascript" nonce="b83b157d125949749fc701babdd" src="//local.adguard.org?ts=1797743051050&amp;name=AdGuard%20Popup%20Blocker%20%28Beta%29&amp;name=AdGuard%20Assistant%20%28Beta%29&amp;name=AdGuard%20Extra%20%28Beta%29&amp;type=user-script"></script><script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1296,6 +1302,15 @@
         if (!editingLibId) submitBtn.textContent = "+ إضافة للمكتبة";
       }
     });;
+  </script>
+  <script>
+    // تسجيل Service Worker لتثبيت الموقع كتطبيق ودعم استقبال أحداث Push لاحقًا.
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./service-worker.js', { scope: './' })
+          .catch(error => console.error('Service Worker registration failed:', error));
+      });
+    }
   </script>
 </body>
 </html>

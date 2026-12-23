@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "مجتمع طلاب ابن حيان",
+  "short_name": "ابن حيان",
+  "description": "مجتمع طلاب ابن حيان للدردشة والمكتبة والمنشورات المدرسية",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FDF5E6",
+  "theme_color": "#1F1F1F",
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
