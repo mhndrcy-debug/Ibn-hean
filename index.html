@@ -360,7 +360,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
     import {
-      getFirestore, collection, addDoc, onSnapshot, query, where, deleteDoc, doc, setDoc, updateDoc, serverTimestamp
+      getFirestore, collection, addDoc, onSnapshot, query, where, deleteDoc, doc, setDoc, updateDoc, serverTimestamp, getDoc, writeBatch
     } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
     import {
       getAuth, onAuthStateChanged, signInAnonymously,
@@ -566,6 +566,29 @@
       if (db && auth?.currentUser) await deleteDoc(doc(db, "pushDevices", auth.currentUser.uid));
     };
 
+    // Load the public URL only; service credentials stay inside Apps Script.
+    let instantEndpointPromise = null;
+    function instantEndpoint() {
+      if (!db) return Promise.resolve(null);
+      if (!instantEndpointPromise) {
+        instantEndpointPromise = getDoc(doc(db, "pushConfig", "chat")).then(snapshot => {
+          const url = snapshot.data()?.url;
+          return typeof url === 'string' && /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url) ? url : null;
+        }).catch(() => null);
+      }
+      return instantEndpointPromise;
+    }
+    async function requestInstantChat(chatId, user) {
+      try {
+        const url = await instantEndpoint();
+        if (!url) return; // The private queue is still processed by the fallback.
+        const idToken = await user.getIdToken();
+        await fetch(url, {method:"POST", mode:"no-cors", credentials:"omit",
+          headers:{"Content-Type":"text/plain;charset=UTF-8"},
+          body:JSON.stringify({chatId,idToken}), keepalive:true});
+      } catch (_) { /* The server queue provides retry; never log credentials. */ }
+    }
+
     function enterDashboard() {
       landingView.classList.add("hidden");
       dashboardView.classList.remove("hidden");
@@ -583,6 +606,7 @@
       subscribeToGrade(currentUser.grade);
       subscribeToPosts();
       window.ibnRefreshPushRegistration?.();
+      instantEndpoint();
     }
 
     async function sendHeartbeat(grade) {
@@ -1229,14 +1253,23 @@
       const targetGrade = isAdmin ? adminGradeSelect.value : currentUser.grade;
 
       try {
-        await addDoc(collection(db, "chats"), {
+        const user = auth?.currentUser;
+        if (!user) throw new Error("auth-required");
+        const chatRef = doc(collection(db, "chats"));
+        const batch = writeBatch(db);
+        batch.set(chatRef, {
           text,
           author: currentUser.name,
           grade: targetGrade,
           createdAt: serverTimestamp()
         });
+        batch.set(doc(db, "pushChatQueue", chatRef.id), {
+          owner: user.uid, grade: targetGrade, createdAt: serverTimestamp()
+        });
+        await batch.commit();
         input.value = "";
         startChatCooldown(3);
+        requestInstantChat(chatRef.id, user);
       } catch (err) {
         console.error(err);
         alert("فشل الإرسال: تأكد من إعدادات Firebase و Rules.");
@@ -1359,7 +1392,7 @@
   async function checkWorker(registration) {
     for (let i=0;i<12;i++) {
       const response = await ping(registration.active);
-      if (response?.version === 'ibn-push-v6') {
+      if (response?.version === 'ibn-push-v7') {
         if (!response.pushReady) throw fail('worker/push-unavailable');
         return;
       }
