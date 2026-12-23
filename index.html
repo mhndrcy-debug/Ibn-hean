@@ -360,7 +360,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
     import {
-      getFirestore, collection, addDoc, onSnapshot, query, where, deleteDoc, doc, setDoc, updateDoc, serverTimestamp, getDoc, writeBatch
+      getFirestore, collection, addDoc, onSnapshot, query, where, deleteDoc, doc, setDoc, updateDoc, serverTimestamp, getDoc, getDocFromServer, writeBatch
     } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
     import {
       getAuth, onAuthStateChanged, signInAnonymously,
@@ -556,11 +556,22 @@
     }
 
     // Register only the current authenticated device; no public token listing.
-    window.ibnSavePushDevice = async token => {
+    window.ibnSavePushDevice = async (token, force = false) => {
       if (!db || !auth?.currentUser || !currentUser.name) throw new Error('device/auth-required');
-      await setDoc(doc(db, "pushDevices", auth.currentUser.uid), {
-        token, grade: currentUser.grade, pending: true, updatedAt: serverTimestamp()
-      });
+      const user = auth.currentUser;
+      const ref = doc(db, "pushDevices", user.uid);
+      const grade = currentUser.grade;
+      const previous = (await getDocFromServer(ref)).data();
+      if (!force && previous?.token === token && previous?.grade === grade && previous?.pending === false) return;
+      await setDoc(ref, {token, grade, pending: true, updatedAt: serverTimestamp()});
+      try { await requestInstantEvent("device", null, user); } catch (_) { /* Check whether the request reached the server anyway. */ }
+      // Check our own status only. A no-cors request cannot confirm delivery.
+      for (let i=0;i<5;i++) {
+        await new Promise(resolve=>setTimeout(resolve,1000));
+        const saved=(await getDocFromServer(ref)).data();
+        if (saved?.token===token && saved?.grade===grade && saved?.pending===false) return;
+      }
+      throw Object.assign(new Error("device/link-pending"),{code:"device/link-pending"});
     };
     window.ibnRemovePushDevice = async () => {
       if (db && auth?.currentUser) await deleteDoc(doc(db, "pushDevices", auth.currentUser.uid));
@@ -578,15 +589,16 @@
       }
       return instantEndpointPromise;
     }
-    async function requestInstantChat(chatId, user) {
-      try {
-        const url = await instantEndpoint();
-        if (!url) return; // The private queue is still processed by the fallback.
-        const idToken = await user.getIdToken();
-        await fetch(url, {method:"POST", mode:"no-cors", credentials:"omit",
-          headers:{"Content-Type":"text/plain;charset=UTF-8"},
-          body:JSON.stringify({chatId,idToken}), keepalive:true});
-      } catch (_) { /* The server queue provides retry; never log credentials. */ }
+    async function requestInstantEvent(kind,eventId,user) {
+      const url = await instantEndpoint();
+      if (!url) {instantEndpointPromise=null; throw new Error("push/endpoint-unavailable");}
+      const idToken = await user.getIdToken();
+      await fetch(url, {method:"POST", mode:"no-cors", credentials:"omit",
+        headers:{"Content-Type":"text/plain;charset=UTF-8"},
+        body:JSON.stringify({kind,eventId,idToken}), keepalive:true});
+    }
+    function requestNotification(kind,eventId,user) {
+      requestInstantEvent(kind,eventId,user).catch(()=>console.warn("Push request unavailable; content was saved."));
     }
 
     function enterDashboard() {
@@ -1184,11 +1196,14 @@
         if (wasEditing) {
           await updateDoc(doc(db, "posts", editingPostId), postData);
         } else {
-          await addDoc(collection(db, "posts"), {
-            ...postData,
-            author: currentUser.name || "المشرف",
-            createdAt: serverTimestamp()
-          });
+          const user=auth?.currentUser;
+          if (!user) throw new Error("auth-required");
+          const ref=doc(collection(db, "posts"));
+          const batch=writeBatch(db);
+          batch.set(ref, {...postData, author:currentUser.name || "المشرف", createdAt:serverTimestamp()});
+          batch.set(doc(db,"pushUpdateQueue",ref.id), {owner:user.uid,kind:"posts",grade:"all",createdAt:serverTimestamp()});
+          await batch.commit();
+          requestNotification("posts",ref.id,user);
         }
 
         resetPostEditor();
@@ -1269,7 +1284,7 @@
         await batch.commit();
         input.value = "";
         startChatCooldown(3);
-        requestInstantChat(chatRef.id, user);
+        requestNotification("chats", chatRef.id, user);
       } catch (err) {
         console.error(err);
         alert("فشل الإرسال: تأكد من إعدادات Firebase و Rules.");
@@ -1333,11 +1348,14 @@
         if (wasEditing) {
           await updateDoc(doc(db, "libraries", editingLibId), libData);
         } else {
-          await addDoc(collection(db, "libraries"), {
-            ...libData,
-            author: currentUser.name || "المشرف",
-            createdAt: serverTimestamp()
-          });
+          const user=auth?.currentUser;
+          if (!user) throw new Error("auth-required");
+          const ref=doc(collection(db, "libraries"));
+          const batch=writeBatch(db);
+          batch.set(ref, {...libData, author:currentUser.name || "المشرف", createdAt:serverTimestamp()});
+          batch.set(doc(db,"pushUpdateQueue",ref.id), {owner:user.uid,kind:"libraries",grade:targetGrade,createdAt:serverTimestamp()});
+          await batch.commit();
+          requestNotification("libraries",ref.id,user);
         }
         resetLibraryEditor();
         alert(wasEditing ? "تم تحديث الملف في المكتبة." : "تمت إضافة الملف للمكتبة.");
@@ -1392,7 +1410,7 @@
   async function checkWorker(registration) {
     for (let i=0;i<12;i++) {
       const response = await ping(registration.active);
-      if (response?.version === 'ibn-push-v7') {
+      if (response?.version === 'ibn-push-v8') {
         if (!response.pushReady) throw fail('worker/push-unavailable');
         return;
       }
@@ -1433,7 +1451,7 @@
     const box = document.createElement('div');
     box.style.cssText='background:white;color:black;padding:20px;border-radius:16px;width:100%;max-width:420px';
     const title = document.createElement('p');
-    title.textContent='تم حفظ جهازك. قد يستغرق ربط الإشعارات عدة دقائق.';
+    title.textContent='تم تسجيل جهازك وربطه بالإشعارات. جرّب الاستقبال من جهاز آخر.';
     const details = document.createElement('details');
     const summary = document.createElement('summary');
     summary.textContent='عرض رمز الاختبار الخاص';
@@ -1493,7 +1511,7 @@
       const token=await timeout(sdk.getToken(messaging,{serviceWorkerRegistration:registration,vapidKey:VAPID}), 30000, 'firebase/token-timeout');
       if (!token) throw fail('firebase/no-token');
       stage='حفظ تسجيل الجهاز في Firestore';
-      await window.ibnSavePushDevice(token);
+      await window.ibnSavePushDevice(token, true);
       storeToken(token);
       success=true;
       showToken(token);
@@ -1507,6 +1525,7 @@
         'worker/update-not-active':'تأكد من رفع الملفين الجديدين ثم أغلق التطبيق وافتحه من جديد.',
         'worker/push-unavailable':'المتصفح لا يدعم عرض إشعارات النظام من Service Worker.',
         'firebase/token-timeout':'تحقق من الاتصال بالإنترنت ثم أعد المحاولة.',
+        'device/link-pending':'تم حفظ الجهاز لكن الربط لم يكتمل. تأكد من نشر النسخة الجديدة وتشغيل startNotifications ثم حاول مرة أخرى.',
         'permission-denied':'تأكد من نشر قواعد Firestore الجديدة الخاصة بتسجيل الأجهزة.'
       };
       console.error('Push setup:',stage,code);
