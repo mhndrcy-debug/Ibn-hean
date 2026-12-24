@@ -74,6 +74,21 @@
     .install-note { line-height:1.8; font-size:14px; color:#514c45; margin:12px 0 0; }
     @media (max-width:480px) { .install-content { padding:16px; } .install-platform { padding:15px; } .install-photos figure { padding:10px; } #installAppBtn { font-size:12px; padding:6px 10px; } }
 
+
+    /* Library search and personal favorites */
+    .library-search { display:flex; align-items:center; gap:10px; border:2px solid var(--border); border-radius:14px; background:#fff; padding:9px 12px; box-shadow:3px 3px 0 var(--border); }
+    .library-search:focus-within { outline:2px solid #8b795b; outline-offset:3px; }
+    .library-search-icon { flex:0 0 auto; width:21px; height:21px; color:#60584a; }
+    .library-search input { border:0; background:transparent; padding:3px 0; min-width:0; width:100%; color:var(--dark); font-size:15px; line-height:1.6; outline:none; }
+    .library-search input::-webkit-search-cancel-button { display:none; }
+    .library-search-clear { background:var(--cream-soft); border:1px solid #d8cbb4; flex:none; width:30px; height:30px; border-radius:50%; font-size:21px; line-height:1; cursor:pointer; color:#1f1f1f; }
+    .library-search-clear[hidden] { display:none !important; }
+    .library-result-count { color:#625b50; font-size:12px; margin:6px 2px 0; }
+    .library-fav-btn { display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; flex:none; border:1px solid #ded5c4; border-radius:11px; background:#fff; color:#746756; font-size:28px; line-height:1; cursor:pointer; transition:background .15s,color .15s,transform .1s; }
+    .library-fav-btn[aria-pressed="true"] { background:#fff2cc; border-color:#c08c32; color:#b87405; }
+    .library-fav-btn:hover { background:#fff5df; }
+    .library-fav-btn:active { transform:scale(.92); }
+    .library-fav-btn:focus-visible,.library-search-clear:focus-visible { outline:2px solid #1f1f1f; outline-offset:2px; }
   </style>
 </head>
 <body>
@@ -300,10 +315,18 @@
         </div>
 
         <div id="studentLibNotice" class="neo-box rounded-2xl p-4 bg-[#FAF0DC] text-sm font-medium text-gray-700">
-          إضافة الملفات وترتيب الأقسام متاحة للمشرف فقط. يمكنك تصفية الملفات حسب المادة وفتحها.
+          إضافة الملفات متاحة للمشرف فقط. ابحث عن الملفات أو صفّها حسب المادة، واضغط النجمة لحفظ ما تحتاجه في المفضلة.
         </div>
 
-        <div id="sectionFilterBar" class="flex flex-wrap items-center gap-2">
+        <div>
+          <div class="library-search" role="search" aria-label="البحث في مكتبة المواد">
+            <span class="library-search-icon" aria-hidden="true">⌕</span>
+            <input id="librarySearchInput" type="search" aria-label="ابحث في مكتبة المواد" placeholder="ابحث عن ملف أو مادة..." autocomplete="off" spellcheck="false" />
+            <button id="librarySearchClear" class="library-search-clear" type="button" aria-label="مسح البحث" hidden>×</button>
+          </div>
+          <p id="libraryResultCount" class="library-result-count" role="status" aria-live="polite">0 ملف</p>
+        </div>
+        <div id="sectionFilterBar" class="flex flex-wrap items-center gap-2" role="group" aria-label="تصنيفات مكتبة المواد">
           <button type="button" data-section="الكل" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#1F1F1F] text-white">الكل</button>
           <button type="button" data-section="فيزياء" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">فيزياء</button>
           <button type="button" data-section="كيمياء" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">كيمياء</button>
@@ -312,6 +335,7 @@
           <button type="button" data-section="اللغة العربية" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">اللغة العربية</button>
           <button type="button" data-section="اللغة الإنجليزية" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">اللغة الإنجليزية</button>
           <button type="button" data-section="عام" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">عام</button>
+          <button type="button" data-section="المفضلة" class="sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white text-[#1F1F1F]">★ المفضلة</button>
         </div>
 
         <div id="libList" class="grid md:grid-cols-2 gap-4">
@@ -509,6 +533,7 @@
     let isAdmin = false;
     let libMode = "link";
     let activeSectionFilter = "الكل";
+    const sessionFavorites = new Map();
     let latestLibsDocs = [];
     let editingLibId = null;
     let editingLibExistingUrl = "";
@@ -567,6 +592,9 @@
     const nicknameInput = document.getElementById("nicknameInput");
     const messagesList = document.getElementById("messagesList");
     const libList = document.getElementById("libList");
+    const librarySearchInput = document.getElementById("librarySearchInput");
+    const librarySearchClear = document.getElementById("librarySearchClear");
+    const libraryResultCount = document.getElementById("libraryResultCount");
 
     let selectedGrade = "ثالث ثانوي";
     document.querySelectorAll(".grade-choice").forEach(btn => {
@@ -785,10 +813,22 @@
       libUrlInput.value = "";
     });
 
+    librarySearchInput.addEventListener("input", () => {
+      librarySearchClear.hidden = !librarySearchInput.value;
+      renderLibraries();
+    });
+    librarySearchClear.addEventListener("click", () => {
+      librarySearchInput.value = "";
+      librarySearchClear.hidden = true;
+      renderLibraries();
+      librarySearchInput.focus();
+    });
     document.querySelectorAll(".sec-filter").forEach(btn => {
+      btn.setAttribute("aria-pressed", String(btn.dataset.section === activeSectionFilter));
       btn.addEventListener("click", () => {
         activeSectionFilter = btn.dataset.section;
         document.querySelectorAll(".sec-filter").forEach(b => {
+          b.setAttribute("aria-pressed", String(b === btn));
           b.className = "sec-filter neo-btn px-3.5 py-1.5 rounded-xl text-xs font-bold " +
             (b === btn ? "bg-[#1F1F1F] text-white" : "bg-white text-[#1F1F1F]");
         });
@@ -856,18 +896,77 @@
       return ts.toDate().toLocaleTimeString("ar-SA", { hour: "2-digit", minute: "2-digit" });
     }
 
+    function favoriteStorageKey() {
+      const uid = auth?.currentUser?.uid || authUser?.uid;
+      return "ibnLibraryFavorites:v1:" + (uid || "local");
+    }
+
+    function getLibraryFavorites() {
+      const key = favoriteStorageKey();
+      if (sessionFavorites.has(key)) return sessionFavorites.get(key);
+      let saved = [];
+      try {
+        const parsed = JSON.parse(localStorage.getItem(key) || "[]");
+        if (Array.isArray(parsed)) saved = parsed.filter(id => typeof id === "string");
+      } catch (_) {}
+      const favorites = new Set(saved);
+      sessionFavorites.set(key, favorites);
+      return favorites;
+    }
+
+    function toggleLibraryFavorite(id) {
+      const key = favoriteStorageKey();
+      const favorites = getLibraryFavorites();
+      if (favorites.has(id)) favorites.delete(id); else favorites.add(id);
+      try { localStorage.setItem(key, JSON.stringify([...favorites])); } catch (_) {}
+    }
+
+    // Ignore Arabic diacritics, tatweel and variant letter forms for easier search.
+    function normalizeLibrarySearch(value) {
+      return String(value || "").normalize("NFKC").toLowerCase()
+        .replace(/[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06edـ]/g, "")
+        .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+        .replace(/\s+/g, " ").trim();
+    }
+
+    function filterLibraryItems(items, section, search, favorites) {
+      const words = normalizeLibrarySearch(search).split(" ").filter(Boolean);
+      return items.filter(item => {
+        const category = item.section || "عام";
+        if (section === "المفضلة" && !favorites.has(item.id)) return false;
+        if (section !== "المفضلة" && section !== "الكل" && category !== section) return false;
+        const searchable = normalizeLibrarySearch((item.title || "ملف") + " " + category);
+        return words.every(word => searchable.includes(word));
+      });
+    }
+
+    window.addEventListener("storage", event => {
+      if (event.key === favoriteStorageKey() || event.key === null) {
+        sessionFavorites.delete(favoriteStorageKey());
+        renderLibraries();
+      }
+    });
+
     function renderLibraries() {
-      const filtered = activeSectionFilter === "الكل"
-        ? latestLibsDocs
-        : latestLibsDocs.filter(item => (item.section || "عام") === activeSectionFilter);
+      const favorites = getLibraryFavorites();
+      const search = librarySearchInput.value.trim();
+      const filtered = filterLibraryItems(latestLibsDocs, activeSectionFilter, search, favorites);
+      libraryResultCount.textContent = filtered.length + " ملف";
+      librarySearchClear.hidden = !librarySearchInput.value;
 
       if (filtered.length === 0) {
-        libList.innerHTML = `<div class="col-span-full text-center text-sm text-gray-500 py-8 neo-box rounded-2xl">لا توجد ملفات في قسم «${escapeHtml(activeSectionFilter)}» لهذا الصف بعد.</div>`;
+        const message = search ? "لم نجد ملفات مطابقة لبحثك في هذا القسم."
+          : activeSectionFilter === "المفضلة" ? "لا توجد ملفات في المفضلة لهذا الصف. اضغط ☆ بجانب أي ملف لإضافته."
+          : activeSectionFilter === "الكل" ? "لا توجد ملفات مضافة لهذا الصف بعد."
+          : "لا توجد ملفات في قسم «" + activeSectionFilter + "» لهذا الصف بعد.";
+        libList.innerHTML = `<div class="col-span-full text-center text-sm text-gray-500 py-8 neo-box rounded-2xl">${escapeHtml(message)}</div>`;
         return;
       }
 
       libList.innerHTML = filtered.map(item => {
         const isDataPdf = typeof item.url === "string" && item.url.startsWith("data:application/pdf");
+        const isFavorite = favorites.has(item.id);
+        const favoriteAction = isFavorite ? "إزالة من المفضلة" : "إضافة إلى المفضلة";
         const linkAttrs = isDataPdf
           ? `href="${item.url}" download="${escapeHtml((item.title || "file") + ".pdf")}"`
           : `href="${escapeHtml(item.url || "#")}" target="_blank" rel="noopener noreferrer"`;
@@ -879,7 +978,10 @@
                 <span class="bg-[#FAF0DC] border border-[#1A1A1A] px-2.5 py-0.5 rounded-full text-[11px] font-bold">
                   ${escapeHtml(item.section || "عام")}
                 </span>
-                <span class="text-[11px] text-gray-500">${isDataPdf ? "PDF مرفوع" : "رابط"}</span>
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] text-gray-500">${isDataPdf ? "PDF مرفوع" : "رابط"}</span>
+                  <button type="button" class="library-fav-btn" data-favorite-lib="${escapeHtml(item.id)}" aria-pressed="${isFavorite}" title="${favoriteAction}" aria-label="${favoriteAction}: ${escapeHtml(item.title || "ملف")}">${isFavorite ? "★" : "☆"}</button>
+                </div>
               </div>
               <h3 class="font-bold text-base">${escapeHtml(item.title || "ملف")}</h3>
               <p class="text-xs text-gray-500 mt-1">أضيف بواسطة: ${escapeHtml(item.author || "المشرف")}</p>
@@ -893,6 +995,17 @@
           </div>
         `;
       }).join("");
+
+      libList.querySelectorAll("[data-favorite-lib]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.favoriteLib;
+          toggleLibraryFavorite(id);
+          renderLibraries();
+          const replacement = [...libList.querySelectorAll("[data-favorite-lib]")].find(b => b.dataset.favoriteLib === id);
+          if (replacement) replacement.focus({preventScroll:true});
+          else document.querySelector('.sec-filter[data-section="المفضلة"]')?.focus({preventScroll:true});
+        });
+      });
 
       libList.querySelectorAll("[data-edit-lib]").forEach(btn => {
         btn.addEventListener("click", () => {
