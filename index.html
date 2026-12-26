@@ -475,7 +475,7 @@
     };
 
     // UID لحساب المشرف الذي تم إنشاؤه في Firebase Authentication.
-    const ADMIN_UID = "NoU55owvIbRRVn8YoX41RDDQL5D2";
+    const ADMIN_UIDS = new Set(["NoU55owvIbRRVn8YoX41RDDQL5D2", "AkyQQwP7bgXnUYm90qS3ZqScuqV2"]);
     const ADMIN_WHATSAPP = "966545610311";
 
     const BANNED_WORDS = [
@@ -578,7 +578,7 @@
       console.error(e);
       setStatus(false, "خطأ في إعدادات Firebase أو تسجيل الدخول المجهول");
     }
-    isAdmin = !!authUser && authUser.uid === ADMIN_UID;
+    isAdmin = !!authUser && ADMIN_UIDS.has(authUser.uid);
 
     const landingView = document.getElementById("landingView");
     const dashboardView = document.getElementById("dashboardView");
@@ -858,7 +858,7 @@
         const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
         authUser = credential.user;
         sessionId = authUser.uid;
-        if (authUser.uid !== ADMIN_UID) {
+        if (!ADMIN_UIDS.has(authUser.uid)) {
           await signOut(auth);
           const studentCredential = await signInAnonymously(auth);
           authUser = studentCredential.user;
