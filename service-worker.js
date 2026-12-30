@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ibn-hean-pwa-v9';
+const CACHE_NAME = 'ibn-hean-pwa-v10';
 const BASE = self.registration.scope;
 const HOME = new URL('index.html', BASE).href;
 const SHELL = ['index.html','manifest.json','icons/icon-192.png','icons/icon-512.png'];

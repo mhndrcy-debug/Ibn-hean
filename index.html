@@ -12,6 +12,13 @@
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <title>مجتمع طلاب ابن حيان</title>
+  <script>
+    (() => {
+      try {
+        if (localStorage.getItem('ibnColorTheme') === 'dark') document.documentElement.dataset.theme = 'dark';
+      } catch (_) {}
+    })();
+  </script>
   
 <style id="site-static-utilities">
 
@@ -270,6 +277,104 @@ ol,ul{list-style:none;padding:0;margin:0}
     .library-fav-btn:active { transform:scale(.92); }
     .library-fav-btn:focus-visible,.library-search-clear:focus-visible { outline:2px solid #1f1f1f; outline-offset:2px; }
   </style>
+
+  <style id="ibn-dark-theme">
+    /* Only the palette changes; the original icons, labels and layout stay intact. */
+    #themeToggleBtn { padding: 6px 10px; min-width: 38px; line-height: 1.35; }
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --night-bg: #111111;
+      --night-panel: #202020;
+      --night-soft: #282828;
+      --night-ink: #171717;
+      --night-cream: #FDF5E6;
+      --night-active: #EED3A7;
+      --night-text: #FDF5E6;
+      --night-muted: #C2B9AC;
+      background: var(--night-bg);
+    }
+    html[data-theme="dark"] body { background:var(--night-bg); color:var(--night-text); }
+    html[data-theme="dark"] header, html[data-theme="dark"] footer {
+      background:#0B0B0B; color:var(--night-text); border-color:#292929;
+    }
+    html[data-theme="dark"] .neo-box {
+      background:var(--night-panel); color:var(--night-text);
+      border:0; box-shadow:0 5px 20px #0002; border-radius:16px;
+    }
+    html[data-theme="dark"] #dashboardView > div:first-child {
+      background:#151515; border-color:#2A2A2A;
+    }
+    html[data-theme="dark"] #chatPanel > .neo-box > div:first-child,
+    html[data-theme="dark"] #chatForm,
+    html[data-theme="dark"] #messagesList,
+    html[data-theme="dark"] #loginModal .neo-box > div:first-child {
+      background:var(--night-panel); color:var(--night-text); border-color:#303030;
+    }
+    html[data-theme="dark"] .neo-btn,
+    html[data-theme="dark"] #installAppBtn,
+    html[data-theme="dark"] #backHomeBtn,
+    html[data-theme="dark"] #onlineBadge,
+    html[data-theme="dark"] #statusPill,
+    html[data-theme="dark"] #msgCountBadge,
+    html[data-theme="dark"] #userGradeBadge,
+    html[data-theme="dark"] #headerBrand > div,
+    html[data-theme="dark"] #chatPanel > .neo-box > div:first-child .w-10 {
+      background:var(--night-cream); color:var(--night-ink);
+      border:0; box-shadow:none; border-radius:10px;
+    }
+    html[data-theme="dark"] #headerBrand > div { border-radius:50%; }
+    html[data-theme="dark"] :is(.sec-filter,.grade-choice,#tabChatBtn,#tabLibBtn,#tabPostsBtn,#modeLinkBtn,#modePdfBtn)[class*="bg-[#1F1F1F]"] {
+      background:var(--night-active); color:var(--night-ink);
+    }
+    html[data-theme="dark"] .neo-btn:hover,
+    html[data-theme="dark"] #installAppBtn:hover,
+    html[data-theme="dark"] #backHomeBtn:hover { filter:brightness(.94); }
+    html[data-theme="dark"] #headerUserBar > div { background:var(--night-soft); border:0; }
+    html[data-theme="dark"] #landingView .text-\[\#2A2A2A\] { color:var(--night-text); }
+    html[data-theme="dark"] #landingView img {
+      filter:grayscale(1) invert(1) contrast(1.45) sepia(.18);
+      mix-blend-mode:screen;
+    }
+    html[data-theme="dark"] :is(.text-gray-500,.text-gray-600,.text-gray-700) { color:var(--night-muted); }
+    html[data-theme="dark"] #messagesList .text-\[\#1F1F1F\] { color:var(--night-text); }
+    html[data-theme="dark"] #messagesList .max-w-\[80\%\] {
+      background:var(--night-cream); color:var(--night-ink); border:0;
+      box-shadow:none; border-radius:12px; overflow-wrap:anywhere;
+    }
+    html[data-theme="dark"] #messagesList .max-w-\[80\%\][class*="bg-[#FAF0DC]"] { background:#EEDFC5; }
+    html[data-theme="dark"] :is(input,textarea,select) {
+      background:var(--night-cream); color:var(--night-ink); border:0;
+      box-shadow:none; color-scheme:light;
+    }
+    html[data-theme="dark"] :is(input,textarea)::placeholder { color:#645C51; }
+    html[data-theme="dark"] .library-search { background:var(--night-cream); border:0; box-shadow:none; }
+    html[data-theme="dark"] .library-search input { background:transparent; color:var(--night-ink); }
+    html[data-theme="dark"] .library-result-count { color:var(--night-muted); }
+    html[data-theme="dark"] .library-fav-btn { background:var(--night-cream); color:#675B49; border:0; }
+    html[data-theme="dark"] .library-fav-btn[aria-pressed="true"] { background:#EED3A7; color:#825204; }
+    html[data-theme="dark"] #libList span[class*="bg-[#FAF0DC]"] { background:var(--night-cream); color:var(--night-ink); border:0; }
+    html[data-theme="dark"] #postsList article div[class*="bg-[#FAF0DC]"] { background:var(--night-soft); color:var(--night-text); }
+    html[data-theme="dark"] #postsList .bg-gray-200 { color:#374151; }
+    html[data-theme="dark"] .text-blue-700 { color:#9BC5FF; }
+    html[data-theme="dark"] .text-red-600 { color:#FF9999; }
+    html[data-theme="dark"] #installDialog {
+      background:var(--night-bg); color:var(--night-text); border:0; box-shadow:0 8px 30px #0008;
+    }
+    html[data-theme="dark"] .install-top { background:var(--night-panel); color:var(--night-text); border-color:#303030; }
+    html[data-theme="dark"] :is(.install-platform,.install-photos figure) { background:var(--night-panel); color:var(--night-text); border:0; box-shadow:none; }
+    html[data-theme="dark"] :is(.install-intro p,.install-note) { color:var(--night-muted); }
+    html[data-theme="dark"] :is(.install-native,.install-close,#closeImageViewer) { background:var(--night-cream); color:var(--night-ink); border:0; }
+    html[data-theme="dark"] .install-photos img { border:0; }
+    html[data-theme="dark"] #pushResultBox { background:var(--night-panel)!important; color:var(--night-text)!important; }
+    html[data-theme="dark"] #pushResultBox button { background:var(--night-cream); color:var(--night-ink)!important; border:0; border-radius:8px; padding:5px 12px; }
+    html[data-theme="dark"] :is(button,a,input,textarea,select,[tabindex]):focus-visible {
+      outline:2px solid #D5A963; outline-offset:3px;
+    }
+    @media (min-width:768px) {
+      html[data-theme="dark"] #chatPanel { max-width:64rem; }
+      html[data-theme="dark"] #chatPanel > .neo-box { min-height:520px; }
+    }
+  </style>
 </head>
 <body>
 
@@ -295,19 +400,40 @@ ol,ul{list-style:none;padding:0;margin:0}
 
       <div class="install-header-actions">
         <div class="install-header-pair">
-          <button id="pushEnableBtn" class="bg-white text-[#1F1F1F] text-xs md:text-sm font-bold px-3.5 py-1.5 rounded-full neo-btn">🔔 تفعيل الإشعارات</button>
+          <button id="pushEnableBtn" hidden class="bg-white text-[#1F1F1F] text-xs md:text-sm font-bold px-3.5 py-1.5 rounded-full neo-btn">🔔 تفعيل الإشعارات</button>
           <button id="installAppBtn" type="button" class="neo-btn" aria-haspopup="dialog" aria-controls="installDialog">⬇ تنزيل التطبيق</button>
         </div>
         <a id="contactAdminBtn" href="#" target="_blank" rel="noopener noreferrer"
            class="bg-white text-[#1F1F1F] text-xs md:text-sm font-bold px-3.5 py-1.5 rounded-full neo-btn">
           📞 التواصل مع المشرف
         </a>
+        <button id="themeToggleBtn" type="button" class="bg-white text-[#1F1F1F] font-bold text-sm neo-btn rounded-full" aria-label="تفعيل الوضع الليلي" aria-pressed="false" title="الوضع الليلي">🌙</button>
         <button id="adminToggleBtn" class="hidden bg-white text-[#1F1F1F] text-xs md:text-sm font-bold px-3.5 py-1.5 rounded-full neo-btn">
           🔒 وضع المشرف
         </button>
       </div>
     </div>
   </header>
+  <script>
+    (() => {
+      const button = document.getElementById('themeToggleBtn');
+      const root = document.documentElement;
+      function apply(dark) {
+        if (dark) root.dataset.theme = 'dark'; else delete root.dataset.theme;
+        const label = dark ? 'تفعيل الوضع النهاري' : 'تفعيل الوضع الليلي';
+        button.textContent = dark ? '☀️' : '🌙';
+        button.setAttribute('aria-label', label);
+        button.setAttribute('aria-pressed', String(dark));
+        button.title = label;
+      }
+      apply(root.dataset.theme === 'dark');
+      button.addEventListener('click', () => {
+        const dark = root.dataset.theme !== 'dark';
+        apply(dark);
+        try { localStorage.setItem('ibnColorTheme', dark ? 'dark' : 'light'); } catch (_) {}
+      });
+    })();
+  </script>
   <!-- Install app guide -->
   <dialog id="installDialog" aria-labelledby="installDialogTitle">
     <div class="install-top">
@@ -817,6 +943,7 @@ ol,ul{list-style:none;padding:0;margin:0}
 
     document.getElementById("backHomeBtn").addEventListener("click", () => {
       dashboardView.classList.add("hidden");
+      document.getElementById("pushEnableBtn").hidden = true;
       landingView.classList.remove("hidden");
       headerBrand.classList.remove("hidden");
       headerUserBar.classList.add("hidden");
@@ -859,7 +986,7 @@ ol,ul{list-style:none;padding:0;margin:0}
 
     // Register only the current authenticated device; no public token listing.
     window.ibnSavePushDevice = async (token, force = false) => {
-      if (!db || !auth?.currentUser || !currentUser.name) throw new Error('device/auth-required');
+      if (!db || !auth?.currentUser || !currentUser.name) throw Object.assign(new Error('device/auth-required'), {code:'device/auth-required'});
       const user = auth.currentUser;
       const ref = doc(db, "pushDevices", user.uid);
       const grade = currentUser.grade;
@@ -906,6 +1033,7 @@ ol,ul{list-style:none;padding:0;margin:0}
     function enterDashboard() {
       landingView.classList.add("hidden");
       dashboardView.classList.remove("hidden");
+      document.getElementById("pushEnableBtn").hidden = false;
       headerBrand.classList.add("hidden");
       headerUserBar.classList.remove("hidden");
       adminToggleBtn.classList.remove("hidden");
@@ -1838,6 +1966,7 @@ ol,ul{list-style:none;padding:0;margin:0}
     const panel = document.createElement('div');
     panel.style.cssText='position:fixed;inset:0;z-index:99999;background:#0009;display:grid;place-items:center;padding:20px';
     const box = document.createElement('div');
+    box.id='pushResultBox';
     box.style.cssText='background:white;color:black;padding:20px;border-radius:16px;width:100%;max-width:420px';
     const title = document.createElement('p');
     title.textContent='تم تسجيل جهازك وربطه بالإشعارات. جرّب الاستقبال من جهاز آخر.';
@@ -1870,6 +1999,7 @@ ol,ul{list-style:none;padding:0;margin:0}
     box.append(title,details,disable,close); panel.append(box); document.body.append(panel);
   }
   btn.addEventListener('click', async () => {
+    if (btn.hidden) return;
     if (!supported()) {
       alert('الإشعارات غير متاحة في هذه الصفحة. على الآيفون افتح التطبيق من الشاشة الرئيسية (iOS 16.4 أو أحدث) وتأكد من اتصال HTTPS.');
       return;
@@ -1915,6 +2045,7 @@ ol,ul{list-style:none;padding:0;margin:0}
         'worker/push-unavailable':'المتصفح لا يدعم عرض إشعارات النظام من Service Worker.',
         'firebase/token-timeout':'تحقق من الاتصال بالإنترنت ثم أعد المحاولة.',
         'device/link-pending':'تم حفظ الجهاز لكن الربط لم يكتمل. تأكد من نشر النسخة الجديدة وتشغيل startNotifications ثم حاول مرة أخرى.',
+        'device/auth-required':'ادخل باسمك وصفك وتأكد من اتصال Firebase ثم أعد المحاولة.',
         'permission-denied':'تأكد من نشر قواعد Firestore الجديدة الخاصة بتسجيل الأجهزة.'
       };
       console.error('Push setup:',stage,code);
