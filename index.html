@@ -279,10 +279,26 @@ ol,ul{list-style:none;padding:0;margin:0}
   </style>
 
   <style id="ibn-dark-theme">
-    /* Only the palette changes; the original icons, labels and layout stay intact. */
-    #themeToggleBtn { padding: 6px 10px; min-width: 38px; line-height: 1.35; }
+    /* Shared geometry; only paint properties change with the theme. */
+    #themeToggleBtn { padding:6px 0; width:38px; min-width:38px; flex-shrink:0; line-height:1.35; display:inline-grid; place-items:center; }
+    #themeToggleBtn:active { transform:none; }
+    html { background-color:#FDF5E6; }
+    #messagesList { scrollbar-color:#888 #FFFFFF; }
+    #landingView img { filter:grayscale(0) invert(0) contrast(1) sepia(0); }
+    /* Animate colors and the existing illustration only during an explicit theme switch. */
+    html.theme-transition, html.theme-transition body, html.theme-transition body *,
+    html.theme-transition body *::before, html.theme-transition body *::after,
+    html.theme-transition body *::placeholder {
+      transition:background-color .32s ease-in-out, color .32s ease-in-out,
+        border-color .32s ease-in-out, box-shadow .32s ease-in-out,
+        filter .32s ease-in-out, outline-color .32s ease-in-out, scrollbar-color .32s ease-in-out;
+    }
+    html.theme-transition .neo-btn {
+      transition:background-color .32s ease-in-out, color .32s ease-in-out,
+        border-color .32s ease-in-out, box-shadow .32s ease-in-out,
+        filter .32s ease-in-out, transform .1s ease;
+    }
     html[data-theme="dark"] {
-      color-scheme: dark;
       --night-bg: #111111;
       --night-panel: #202020;
       --night-soft: #282828;
@@ -299,7 +315,7 @@ ol,ul{list-style:none;padding:0;margin:0}
     }
     html[data-theme="dark"] .neo-box {
       background:var(--night-panel); color:var(--night-text);
-      border:0; box-shadow:0 5px 20px #0002; border-radius:16px;
+      border-color:transparent; box-shadow:0 5px 20px #0002;
     }
     html[data-theme="dark"] #dashboardView > div:first-child {
       background:#151515; border-color:#2A2A2A;
@@ -320,59 +336,61 @@ ol,ul{list-style:none;padding:0;margin:0}
     html[data-theme="dark"] #headerBrand > div,
     html[data-theme="dark"] #chatPanel > .neo-box > div:first-child .w-10 {
       background:var(--night-cream); color:var(--night-ink);
-      border:0; box-shadow:none; border-radius:10px;
+      border-color:transparent; box-shadow:none;
     }
-    html[data-theme="dark"] #headerBrand > div { border-radius:50%; }
     html[data-theme="dark"] :is(.sec-filter,.grade-choice,#tabChatBtn,#tabLibBtn,#tabPostsBtn,#modeLinkBtn,#modePdfBtn)[class*="bg-[#1F1F1F]"] {
       background:var(--night-active); color:var(--night-ink);
     }
     html[data-theme="dark"] .neo-btn:hover,
     html[data-theme="dark"] #installAppBtn:hover,
     html[data-theme="dark"] #backHomeBtn:hover { filter:brightness(.94); }
-    html[data-theme="dark"] #headerUserBar > div { background:var(--night-soft); border:0; }
+    html[data-theme="dark"] #headerUserBar > div { background:var(--night-soft); border-color:transparent; }
+    html[data-theme="dark"] #landingView h1,
     html[data-theme="dark"] #landingView .text-\[\#2A2A2A\] { color:var(--night-text); }
     html[data-theme="dark"] #landingView img {
       filter:grayscale(1) invert(1) contrast(1.45) sepia(.18);
-      mix-blend-mode:screen;
     }
     html[data-theme="dark"] :is(.text-gray-500,.text-gray-600,.text-gray-700) { color:var(--night-muted); }
     html[data-theme="dark"] #messagesList .text-\[\#1F1F1F\] { color:var(--night-text); }
     html[data-theme="dark"] #messagesList .max-w-\[80\%\] {
-      background:var(--night-cream); color:var(--night-ink); border:0;
-      box-shadow:none; border-radius:12px; overflow-wrap:anywhere;
+      background:var(--night-cream); color:var(--night-ink); border-color:transparent;
+      box-shadow:none;
     }
     html[data-theme="dark"] #messagesList .max-w-\[80\%\][class*="bg-[#FAF0DC]"] { background:#EEDFC5; }
     html[data-theme="dark"] :is(input,textarea,select) {
-      background:var(--night-cream); color:var(--night-ink); border:0;
-      box-shadow:none; color-scheme:light;
+      background:var(--night-cream); color:var(--night-ink); border-color:transparent;
+      box-shadow:none;
     }
+    html[data-theme="dark"] #adminGradeSelect { background:var(--night-cream); color:var(--night-ink); }
+    html[data-theme="dark"] #messagesList { scrollbar-color:#777 #202020; }
     html[data-theme="dark"] :is(input,textarea)::placeholder { color:#645C51; }
-    html[data-theme="dark"] .library-search { background:var(--night-cream); border:0; box-shadow:none; }
+    html[data-theme="dark"] .library-search { background:var(--night-cream); border-color:transparent; box-shadow:none; }
     html[data-theme="dark"] .library-search input { background:transparent; color:var(--night-ink); }
     html[data-theme="dark"] .library-result-count { color:var(--night-muted); }
-    html[data-theme="dark"] .library-fav-btn { background:var(--night-cream); color:#675B49; border:0; }
+    html[data-theme="dark"] .library-fav-btn { background:var(--night-cream); color:#675B49; border-color:transparent; }
     html[data-theme="dark"] .library-fav-btn[aria-pressed="true"] { background:#EED3A7; color:#825204; }
-    html[data-theme="dark"] #libList span[class*="bg-[#FAF0DC]"] { background:var(--night-cream); color:var(--night-ink); border:0; }
+    html[data-theme="dark"] #libList span[class*="bg-[#FAF0DC]"] { background:var(--night-cream); color:var(--night-ink); border-color:transparent; }
     html[data-theme="dark"] #postsList article div[class*="bg-[#FAF0DC]"] { background:var(--night-soft); color:var(--night-text); }
     html[data-theme="dark"] #postsList .bg-gray-200 { color:#374151; }
     html[data-theme="dark"] .text-blue-700 { color:#9BC5FF; }
     html[data-theme="dark"] .text-red-600 { color:#FF9999; }
     html[data-theme="dark"] #installDialog {
-      background:var(--night-bg); color:var(--night-text); border:0; box-shadow:0 8px 30px #0008;
+      background:var(--night-bg); color:var(--night-text); border-color:transparent; box-shadow:0 8px 30px #0008;
     }
     html[data-theme="dark"] .install-top { background:var(--night-panel); color:var(--night-text); border-color:#303030; }
-    html[data-theme="dark"] :is(.install-platform,.install-photos figure) { background:var(--night-panel); color:var(--night-text); border:0; box-shadow:none; }
+    html[data-theme="dark"] :is(.install-platform,.install-photos figure) { background:var(--night-panel); color:var(--night-text); border-color:transparent; box-shadow:none; }
     html[data-theme="dark"] :is(.install-intro p,.install-note) { color:var(--night-muted); }
-    html[data-theme="dark"] :is(.install-native,.install-close,#closeImageViewer) { background:var(--night-cream); color:var(--night-ink); border:0; }
-    html[data-theme="dark"] .install-photos img { border:0; }
+    html[data-theme="dark"] :is(.install-native,.install-close,#closeImageViewer) { background:var(--night-cream); color:var(--night-ink); border-color:transparent; }
+    html[data-theme="dark"] .install-photos img { border-color:transparent; }
     html[data-theme="dark"] #pushResultBox { background:var(--night-panel)!important; color:var(--night-text)!important; }
-    html[data-theme="dark"] #pushResultBox button { background:var(--night-cream); color:var(--night-ink)!important; border:0; border-radius:8px; padding:5px 12px; }
+    html[data-theme="dark"] #pushResultBox button { background:var(--night-cream); color:var(--night-ink)!important; border-color:transparent; }
     html[data-theme="dark"] :is(button,a,input,textarea,select,[tabindex]):focus-visible {
-      outline:2px solid #D5A963; outline-offset:3px;
+      outline-color:#D5A963;
     }
-    @media (min-width:768px) {
-      html[data-theme="dark"] #chatPanel { max-width:64rem; }
-      html[data-theme="dark"] #chatPanel > .neo-box { min-height:520px; }
+    @media (prefers-reduced-motion: reduce) {
+      html.theme-transition, html.theme-transition body, html.theme-transition body *,
+      html.theme-transition body *::before, html.theme-transition body *::after,
+      html.theme-transition body *::placeholder { transition:none !important; }
     }
   </style>
 </head>
@@ -427,9 +445,13 @@ ol,ul{list-style:none;padding:0;margin:0}
         button.title = label;
       }
       apply(root.dataset.theme === 'dark');
+      let transitionTimer;
       button.addEventListener('click', () => {
         const dark = root.dataset.theme !== 'dark';
+        clearTimeout(transitionTimer);
+        root.classList.add('theme-transition');
         apply(dark);
+        transitionTimer = setTimeout(() => root.classList.remove('theme-transition'), 360);
         try { localStorage.setItem('ibnColorTheme', dark ? 'dark' : 'light'); } catch (_) {}
       });
     })();
