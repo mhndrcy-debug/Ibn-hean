@@ -946,6 +946,48 @@ ol,ul{list-style:none;padding:0;margin:0}
     const libraryResultCount = document.getElementById("libraryResultCount");
 
     let selectedGrade = "ثالث ثانوي";
+    const PROFILE_KEY = "ibnInstalledStudentProfile_v1";
+    const PROFILE_GRADES = ["أولى ثانوي", "ثاني ثانوي", "ثالث ثانوي"];
+
+    function isInstalledApp() {
+      return navigator.standalone === true ||
+        window.matchMedia("(display-mode: standalone)").matches;
+    }
+
+    function saveInstalledProfile(profile) {
+      if (!isInstalledApp()) return;
+      try {
+        localStorage.setItem(PROFILE_KEY, JSON.stringify({
+          name: profile.name, grade: profile.grade
+        }));
+      } catch (_) { /* Enter normally even if storage is unavailable. */ }
+    }
+
+    function readInstalledProfile() {
+      if (!isInstalledApp()) return null;
+      try {
+        const profile = JSON.parse(localStorage.getItem(PROFILE_KEY) || "null");
+        if (!profile || typeof profile.name !== "string" ||
+            !PROFILE_GRADES.includes(profile.grade)) return null;
+        const name = profile.name.trim();
+        if (!name || containsBannedWord(name)) return null;
+        return { name, grade: profile.grade };
+      } catch (_) { return null; }
+    }
+
+    function restoreInstalledProfile() {
+      const profile = readInstalledProfile();
+      if (!profile) return false;
+      nicknameInput.value = profile.name;
+      const gradeButton = Array.from(document.querySelectorAll(".grade-choice"))
+        .find(btn => btn.dataset.grade === profile.grade);
+      if (gradeButton) gradeButton.click();
+      currentUser = profile;
+      delete document.getElementById("openLoginBtn").dataset.waiting;
+      closeLogin();
+      enterDashboard();
+      return true;
+    }
     document.querySelectorAll(".grade-choice").forEach(btn => {
       btn.addEventListener("click", () => {
         selectedGrade = btn.dataset.grade;
@@ -982,6 +1024,7 @@ ol,ul{list-style:none;padding:0;margin:0}
         return;
       }
       currentUser = { name, grade: selectedGrade };
+      saveInstalledProfile(currentUser);
       closeLogin();
       enterDashboard();
     });
@@ -1905,6 +1948,7 @@ ol,ul{list-style:none;padding:0;margin:0}
       }
     });;
     window.ibnAppReady=true;
+    try { restoreInstalledProfile(); } catch (error) { console.warn("Saved profile restore failed", error); }
     window.dispatchEvent(new Event("ibn-app-ready"));
   </script>
 <script>
